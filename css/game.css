@@ -6,41 +6,56 @@
 }
 .topbar { display: flex; align-items: center; justify-content: space-between; height: 42px; }
 .turn { position: relative; display: flex; align-items: center; gap: 8px; padding: 3px 14px 3px 4px; }
+.turn-text { display: grid; line-height: 18px; }
+.turn-text b { font-weight: 400; }
+.turn-text small { font-size: 15px; line-height: 16px; color: var(--muted); white-space: nowrap; }
+.mine .turn-text small { color: inherit; }
 .turn.mine { background: var(--gold); color: var(--ink); box-shadow: 0 0 0 3px var(--ink), 0 0 0 5px #a8692f; }
 .link { text-align: center; background: var(--coral); color: var(--ink); padding: 4px; }
 
-/* Rivales */
-.rivals { position: relative; z-index: 3; display: flex; gap: 6px; justify-content: center; }
+/* Rivales: una fila cada uno, con su atril completo a la vista. --px manda el tamaño de los faroles. */
+.rivals { position: relative; z-index: 3; display: grid; gap: 4px; }
 .rival {
-  position: relative; flex: 1 1 0; display: grid; gap: 3px; justify-items: center; align-content: start; padding: 4px 2px 6px;
+  position: relative; display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; gap: 2px; padding: 3px 4px 3px 2px;
   background: rgb(18 54 68 / .9); box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px #1d5060; isolation: isolate;
 }
 .rival.active { box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px var(--gold); }
-.rival-head { display: flex; align-items: center; gap: 4px; max-width: 100%; height: 24px; }
-.rival-head .avatar { width: 24px; height: 24px; }
-.rival-head .icon { width: 13px; height: 13px; }
-.rival-name { overflow: hidden; white-space: nowrap; }
+.rival-head { position: relative; display: grid; justify-items: center; }
+.rival-head .avatar { width: 26px; height: 26px; }
+.rival-head .icon { position: absolute; top: 0; right: 4px; width: 13px; height: 13px; }
+.rival-name { max-width: 100%; overflow: hidden; white-space: nowrap; font-size: 15px; line-height: 16px; }
 .rival-tiles { display: flex; justify-content: center; }
-.rival .lantern { --px: 1px; }
-.rivals[data-count="1"] .rival { display: flex; justify-content: center; align-items: center; gap: 12px; }
-.rivals[data-count="1"] .lantern, .rivals[data-count="2"] .lantern { --px: 1.5px; }
-.rivals[data-count="1"] .rival-head { height: auto; }
 .rival.out { filter: grayscale(.9) brightness(.55); }
 .rival.offline .avatar { filter: grayscale(1); }
+
+.mini-rack { --px: 1px; --token: 15px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr) calc(var(--slot, 28) * var(--px))) minmax(0, 1fr); align-items: start;
+  background: linear-gradient(#a8692f, #5b3323) 0 calc(15 * var(--px)) / 100% 3px no-repeat; }
+.mini-rack .lantern { --px: inherit; }
+.rivals[data-count="2"] .mini-rack { --px: 1.2px; }
+.rivals[data-count="1"] .mini-rack { --px: 1.3px; --token: 20px; --slot: 24; }
+.mini-notch, .mini-slot { display: grid; justify-items: center; align-content: start; gap: 1px; }
+.mini-notch { min-height: calc(30 * var(--px)); align-content: center; }
+.mini-slot .token { margin-top: 1px; }
+.token { position: relative; display: block; min-width: calc(var(--token) * 1.3); padding: 0 2px; background: var(--tone); color: var(--ink); font-size: var(--token); line-height: .85em; height: .95em; text-align: center; box-shadow: inset 0 -1px 0 rgb(27 15 28 / .4); }
+.token b { font-weight: 400; margin-right: -.1em; }
+.token i { position: absolute; left: calc(100% + 1px); top: 0; font-style: normal; text-shadow: 1px 1px 0 var(--ink); }
+.token .same { color: #8df0a8; }
+.token .different { color: var(--coral); }
+.token.latest { box-shadow: 0 0 0 2px var(--cream); z-index: 1; animation: flash .5s steps(2) 3; }
 
 .bubble {
   position: absolute; left: 50%; top: calc(100% - 4px); translate: -50%; z-index: 6; padding: 4px 8px;
   background: var(--cream); color: var(--ink); white-space: nowrap; box-shadow: 0 0 0 2px var(--ink); animation: pop .18s steps(3);
 }
 .bubble::before { content: ""; position: absolute; left: calc(50% - 4px); top: -6px; width: 8px; height: 6px; background: var(--cream); box-shadow: 0 -2px 0 var(--ink); }
-.rival:first-child:not(:last-child) .bubble { left: 0; translate: 0; }
-.rival:last-child:not(:first-child) .bubble { left: auto; right: 0; translate: 0; }
+.rival .bubble { left: 3px; font-size: 15px; top: 50%; translate: 0 -50%; }
+.rival .bubble::before { display: none; }
 @keyframes pop { from { transform: scale(.4); } }
 
 /* Mesa */
 .table { display: grid; gap: 5px; isolation: isolate; }
 .supply, .pool { display: flex; justify-content: center; }
-.supply { gap: 8px; }
+.supply { gap: 8px; min-height: 48px; align-items: center; }
 .stack-button { position: relative; display: flex; align-items: center; gap: 3px; padding: 2px 4px; flex: 0 1 62px; justify-content: center; height: 44px; background: rgb(11 37 49 / .85); box-shadow: inset 0 0 0 2px #1d5060; }
 .stack-button .lantern { --px: 1.25px; }
 .stack-button b { font-weight: 400; color: var(--muted); }
@@ -53,8 +68,11 @@
 .pool-button.selected, .pool.ready .pool-button.selected { translate: 0 -4px; background: var(--gold); box-shadow: 0 0 0 3px var(--ink); animation: none; }
 @keyframes beckon { from { filter: brightness(1); } to { filter: brightness(1.28); } }
 
-.prompt { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 48px; text-align: center; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
-.prompt .button { min-height: 46px; }
+/* Comparte celda con la reserva: se ve una u otra, sin mover el resto del tablero. */
+.table > .supply, .table > .prompt { grid-area: 1 / 1; }
+.prompt { display: none; align-items: center; justify-content: center; gap: 12px; min-height: 48px; line-height: 1; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
+.prompting > .prompt { display: flex; }
+.prompting > .supply { visibility: hidden; }
 
 /* Atril */
 .rack { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr) 44px) minmax(0, 1fr); padding: 0 1px; min-height: 124px; align-items: start; }
@@ -121,7 +139,6 @@
 .final-racks .lantern { --px: 1.5px; }
 .final-racks .out .rival-tiles { filter: grayscale(.8) brightness(.6); }
 
-.traveler { position: fixed; z-index: 30; pointer-events: none; }
 
 .my-rack { padding: 8px 4px 2px; margin: 0 -4px; background: linear-gradient(rgb(11 37 49 / 0), rgb(11 37 49 / .9) 30%); isolation: isolate; }
 
@@ -133,15 +150,21 @@
   .my-rack { padding: 2px 4px 0; }
   .rack { min-height: 100px; }
   .pool { min-height: 60px; padding: 0; }
-  .prompt { min-height: 46px; }
   .stack-button { height: 40px; }
+  .supply, .prompt { min-height: 44px; }
   .note { height: 23px; }
   .notes { gap: 1px 2px; padding: 4px; }
 }
 
-/* Teléfonos muy angostos con tres rivales: los faroles se traslapan apenas. */
+/* Tres rivales ocupan más alto: la libreta cede un poco. */
+.game:has([data-count="3"]) .note { height: clamp(23px, 3.5dvh, 34px); }
+.game:has([data-count="3"]) .rack { min-height: 106px; }
+
+@media (max-width: 380px) {
+  .rivals[data-count="1"] .mini-rack { --px: 1.25px; --token: 15px; }
+}
+
+/* Teléfonos muy angostos */
 @media (max-width: 350px) {
-  .rivals { gap: 3px; }
-  .rivals[data-count="3"] .lantern + .lantern { margin-left: -3px; }
-  .rivals[data-count="3"] .rival-name { font-size: 15px; }
+  .rival { grid-template-columns: 40px minmax(0, 1fr); }
 }

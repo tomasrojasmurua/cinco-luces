@@ -10,9 +10,9 @@ import { play, vibrate } from '../../audio/audio.js';
 import { profile, updateProfile } from '../../session/profile.js';
 import { openCallSheet, presentCall } from '../call.js';
 import { h, wait } from '../dom.js';
-import { capture, flyFrom, sendGhost, settle } from '../motion.js';
+import { capture, flyFrom, settle } from '../motion.js';
 import { Notes } from '../notes.js';
-import { rackElement } from '../rack.js';
+import { compactRack, rackElement } from '../rack.js';
 import { openRules } from '../rules.js';
 import { openSettings } from '../settings.js';
 import { COLOR_NAMES, EMOTES, LINKS } from '../strings.js';
@@ -30,6 +30,7 @@ export class GameScreen {
   /** @type {{ snapshot: Snapshot, events: GameEvent[] }[]} */ #queue = [];
   /** @type {Snapshot} */ #shown;
   /** Farol destapado con el que se va a preguntar. @type {number|null} */ #selected = null;
+  /** Última pregunta de la mesa. @type {Extract<GameEvent, { type: 'sort'|'compare' }>|null} */ #lastClue = null;
   /** @type {Closable|null} */ #pauseDialog = null;
   /** @type {Closable|null} */ #callSheet = null;
   /** @type {Closable|null} */ #results = null;
@@ -42,7 +43,7 @@ export class GameScreen {
   #rivals = h('div', { class: 'rivals' });
   #supply = h('div', { class: 'supply', role: 'group', 'aria-label': 'Reserva' });
   #pool = h('div', { class: 'pool', role: 'group', 'aria-label': 'Faroles destapados' });
-  #prompt = h('div', { class: 'prompt', role: 'status' });
+  #prompt = h('div', { class: 'prompt' });
   #rack = h('div', { class: 'my-rack' });
   #link = h('div', { class: 'link', role: 'status', hidden: true });
   #callButton;
@@ -64,8 +65,8 @@ export class GameScreen {
           ? iconButton('help', 'Reglas', () => openRules())
           : iconButton('chat', 'Reaccionar', () => this.#openEmotes())),
       this.#link, this.#rivals,
-      h('div', { class: 'table' }, this.#supply, this.#pool),
-      this.#prompt, this.#rack, this.#notes.element,
+      h('div', { class: 'table' }, this.#supply, this.#prompt, this.#pool),
+      this.#rack, this.#notes.element,
       h('footer', { class: 'dock' }, this.#callButton,
         iconButton('eraser', 'Borrar mis marcas', () => this.#confirmErase())));
 
@@ -122,6 +123,8 @@ export class GameScreen {
     }
     const clue = events.find((event) => event.type === 'sort' || event.type === 'compare' || event.type === 'reveal');
     const before = capture(this.element);
+    if (isNewGame) this.#lastClue = null;
+    if (clue && clue.type !== 'reveal') this.#lastClue = clue;
     const wasMyTurn = this.#myTurn && !isNewGame;
     this.#shown = snapshot;
     if (this.#selected !== null && !this.#view.pool.includes(this.#selected)) this.#selected = null;
@@ -148,19 +151,16 @@ export class GameScreen {
       return;
     }
     settle(this.element, before);
-    const from = before.get(`t${event.tile}`);
-    if (!mine && from) {
-      const panel = this.#rivals.querySelector(`[data-seat="${event.seat}"]`);
-      if (panel) sendGhost(lantern({ tile: event.tile }), from, panel.getBoundingClientRect());
-    }
     if (event.type === 'sort') {
       play('sort');
-      this.#say(mine ? event.neighbor : event.seat, mine ? '¡Va aquí!' : `Ordena ${event.tile}`);
-      if (mine) this.#flash(`[data-notch="${event.notch}"]`);
+      if (!mine) return;
+      this.#say(event.neighbor, '¡Va aquí!');
+      this.#flash(`[data-notch="${event.notch}"]`);
     } else {
       play(event.match ? 'yes' : 'no');
-      this.#say(mine ? event.neighbor : event.seat, mine ? (event.match ? 'Sí, iguales' : 'No') : `Compara ${event.tile}`);
-      if (mine) this.#flash(`[data-slot="${event.slot}"]`);
+      if (!mine) return;
+      this.#say(event.neighbor, event.match ? 'Sí, iguales' : 'No');
+      this.#flash(`[data-slot="${event.slot}"]`);
     }
   }
 
@@ -184,12 +184,12 @@ export class GameScreen {
   /* ---------- Dibujo ---------- */
 
   #render() {
-    this.#renderTurn();
     this.#renderRivals();
     this.#renderTable();
     this.#notes.update(this.#view);
     this.#renderRack();
     this.#renderPrompt();
+    this.#renderTurn();
     this.#callButton.disabled = this.#myRack.status !== 'playing' || this.#view.phase === 'over';
   }
 
@@ -198,7 +198,7 @@ export class GameScreen {
     const player = players[this.#view.turn];
     const bubble = this.#turn.querySelector('.bubble');
     this.#turn.classList.toggle('mine', this.#myTurn);
-    this.#turn.replaceChildren(avatar(player.avatar, 'small'), h('span', null, this.#myTurn ? 'Tu turno' : player.name));
+    this.#turn.replaceChildren(avatar(player.avatar, 'small'), h('span', { class: 'turn-text' }, h('b', null, this.#myTurn ? 'Tu turno' : player.name), h('small', null, this.#hint())));
     if (bubble) this.#turn.append(bubble);
   }
 
@@ -218,7 +218,7 @@ export class GameScreen {
         class: `rival ${rack.status}${turn === seat && phase !== 'over' ? ' active' : ''}${player.online === false ? ' offline' : ''}`,
       },
       h('span', { class: 'rival-head' }, avatar(player.avatar, 'small'), h('span', { class: 'rival-name' }, player.name), player.online === false && icon('offline', '#ff9d80')),
-      h('span', { class: 'rival-tiles' }, rack.slots.map(({ color, tile }) => lantern({ color, tile }))));
+      compactRack(rack, this.#lastClue?.seat === seat ? this.#lastClue.tile : null));
       const bubble = bubbles.get(String(seat));
       if (bubble) panel.append(bubble);
       return panel;
@@ -250,28 +250,46 @@ export class GameScreen {
     }));
   }
 
+  /** Acciones del momento. Ocupan el lugar de la reserva, que mientras tanto no se usa. */
   #renderPrompt() {
-    this.#prompt.replaceChildren(...this.#promptContent());
+    const actions = this.#promptActions();
+    this.#prompt.replaceChildren(...actions);
+    this.#prompt.parentElement?.classList.toggle('prompting', actions.length > 0);
   }
 
-  /** @returns {(Node|string)[]} */
-  #promptContent() {
+  /** @returns {Node[]} */
+  #promptActions() {
     const { phase, turn } = this.#view;
     const player = this.#shown.players[turn];
-    if (this.#myRack.status === 'out') return ['Estás fuera: mira el final'];
-    if (phase === 'final') return ['No quedan pistas: ¡canta!'];
-    if (!this.#myTurn) {
-      if (player.online === false && !player.autopilot && this.#session.role === 'host') {
-        const host = /** @type {import('../../session/host.js').HostSession} */ (this.#session);
-        return [`${player.name} se fue`, button('Juega la IA', () => host.coverSeat(turn), { icon: 'bot' })];
-      }
-      return [phase === 'reveal' ? 'Está destapando…' : 'Está preguntando…'];
+    if (phase === 'over') return [];
+    if (this.#myTurn) {
+      const tile = this.#selected;
+      if (phase !== 'clue' || tile === null || this.#session.busy) return [];
+      return [button('Ordenar', () => this.#act({ type: 'sort', tile }), { tone: 'gold', icon: 'sort' }), h('span', null, 'o compara', h('br'), 'con uno tuyo')];
     }
-    if (this.#session.busy) return ['…'];
-    if (phase === 'reveal') return ['Destapa: elige un color'];
-    if (this.#selected === null) return ['Elige un farol de la mesa'];
-    const tile = this.#selected;
-    return [button('Ordenar', () => this.#act({ type: 'sort', tile }), { tone: 'gold', icon: 'sort' }), h('span', null, 'o compara', h('br'), 'con uno tuyo')];
+    if (player.online !== false || player.autopilot || this.#session.role !== 'host') return [];
+    const host = /** @type {import('../../session/host.js').HostSession} */ (this.#session);
+    return [h('span', null, `${player.name} se fue`), button('Juega la IA', () => host.coverSeat(turn), { icon: 'bot' })];
+  }
+
+  /** Qué está pasando, en pocas palabras. */
+  #hint() {
+    const { phase } = this.#view;
+    if (phase === 'over') return 'Fin';
+    if (this.#myRack.status === 'out') return 'Estás fuera';
+    if (phase === 'final') return 'Sin pistas: ¡canta!';
+    if (!this.#myTurn) return phase === 'reveal' ? this.#lastClueText() ?? 'Destapando…' : 'Preguntando…';
+    if (this.#session.busy) return 'Enviando…';
+    if (phase === 'reveal') return 'Destapa un color';
+    return this.#selected === null ? 'Elige un farol' : 'Ordena o compara';
+  }
+
+  /** Relata la última pregunta de un rival. */
+  #lastClueText() {
+    const clue = this.#lastClue;
+    if (!clue || clue.seat === this.#view.me) return null;
+    const { name } = this.#shown.players[clue.seat];
+    return clue.type === 'sort' ? `${name} ordenó ${clue.tile}` : `${name}: ${clue.tile} ${clue.match ? 'igual' : 'distinto'}`;
   }
 
   /* ---------- Acciones ---------- */
@@ -284,6 +302,7 @@ export class GameScreen {
     this.#renderTable();
     this.#renderRack();
     this.#renderPrompt();
+    this.#renderTurn();
   }
 
   /** @param {Action} action */
@@ -300,6 +319,7 @@ export class GameScreen {
     this.#renderTable();
     this.#renderRack();
     this.#renderPrompt();
+    this.#renderTurn();
   }
 
   #confirmErase() {

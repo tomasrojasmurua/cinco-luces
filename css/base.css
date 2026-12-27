@@ -38,6 +38,7 @@ body {
   -webkit-user-select: none;
   user-select: none;
   overscroll-behavior: none;
+  touch-action: manipulation; /* sin zoom por doble toque; el gesto de pellizco sigue disponible */
   overflow-x: hidden;
 }
 

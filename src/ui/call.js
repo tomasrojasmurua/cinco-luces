@@ -4,6 +4,9 @@ import { colorOf, tilesOfColor } from '../core/tiles.js';
 import { avatar, button, describe, lantern, openDialog } from './components.js';
 import { h, wait } from './dom.js';
 
+/** Al elegir se avanza al farol siguiente: un doble toque no debe elegir también ese. */
+const DOUBLE_TAP_MS = 250;
+
 /**
  * @param {import('../core/types.js').GameView} view
  * @param {import('./notes.js').Notes} notes
@@ -12,6 +15,7 @@ import { h, wait } from './dom.js';
 export function openCallSheet(view, notes, onCall) {
   const { slots } = view.racks[view.me];
   const chosen = slots.map(({ color }) => notes.solved(color));
+  let lastPick = -DOUBLE_TAP_MS;
   let active = Math.max(0, chosen.indexOf(null));
 
   const boxes = h('div', { class: 'call-boxes' });
@@ -29,10 +33,12 @@ export function openCallSheet(view, notes, onCall) {
 
   /** @param {number} tile */
   const choose = (tile) => {
-    chosen[active] = chosen[active] === tile ? null : tile;
+    if (performance.now() - lastPick < DOUBLE_TAP_MS) return;
+    lastPick = performance.now();
+    chosen[active] = tile;
     play('select');
     const next = chosen.indexOf(null);
-    if (chosen[active] !== null && next >= 0) active = next;
+    if (next >= 0) active = next;
     render();
   };
 

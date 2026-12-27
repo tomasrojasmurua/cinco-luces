@@ -35,19 +35,3 @@ export function settle(root, before) {
     if (from) flyFrom(element, from);
   }
 }
-
-/** Copia que viaja hasta un destino y desaparece. @param {Element} element @param {DOMRect} from @param {DOMRect} to */
-export function sendGhost(element, from, to) {
-  if (reducedMotion()) return;
-  const ghost = /** @type {HTMLElement} */ (element.cloneNode(true));
-  ghost.classList.add('traveler');
-  Object.assign(ghost.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` });
-  document.body.append(ghost);
-  const dx = to.left + to.width / 2 - from.left - from.width / 2;
-  const dy = to.top + to.height / 2 - from.top - from.height / 2;
-  ghost.animate([
-    { transform: 'none', opacity: 1 },
-    { transform: `translate(${dx}px,${dy}px) scale(.5)`, opacity: 1, offset: 0.85 },
-    { transform: `translate(${dx}px,${dy}px) scale(.2)`, opacity: 0 },
-  ], { duration: 620, easing: 'cubic-bezier(.4,0,.3,1)' }).finished.finally(() => ghost.remove());
-}

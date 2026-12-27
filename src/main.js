@@ -10,6 +10,9 @@ installFrames();
 addEventListener('pointerdown', unlockAudio);
 addEventListener('keydown', unlockAudio);
 
+// Safari en iPhone a veces ignora touch-action al tocar rápido dos veces.
+document.addEventListener('dblclick', (event) => event.preventDefault());
+
 const scene = new Scene(/** @type {HTMLCanvasElement} */ (byId('scene')));
 new App(byId('app'), scene).start();
 
