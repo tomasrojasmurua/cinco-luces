@@ -1,0 +1,66 @@
+.screen {
+  min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; gap: 14px;
+  padding: calc(12px + var(--safe-top)) 16px calc(20px + var(--safe-bottom));
+}
+.header { display: flex; align-items: center; justify-content: space-between; }
+.header h1 { font-size: 30px; color: var(--gold); text-shadow: 3px 3px 0 var(--ink); }
+
+/* Inicio */
+.home { justify-content: space-between; gap: 24px; }
+.logo { display: grid; justify-items: center; gap: 6px; padding-top: clamp(4px, 5dvh, 56px); }
+.logo-top { width: min(76vw, 300px); }
+.logo-lights { display: flex; gap: 2px; }
+.logo-lights span { position: relative; width: min(16.4vw, 64px); transform-origin: 50% 0; animation: sway 3.6s ease-in-out calc(var(--i) * -.7s) infinite alternate; }
+.logo-lights img { width: 100%; }
+.logo-lights .lit { position: absolute; inset: 0; animation: ignite .5s steps(4) calc(.35s + var(--i) * .24s) backwards; }
+@keyframes sway { from { rotate: -2.5deg; } to { rotate: 2.5deg; } }
+@keyframes ignite { from { opacity: 0; filter: brightness(2.4); } }
+.menu { display: grid; gap: 10px; width: 100%; max-width: 340px; margin: 0 auto; }
+
+/* Formularios */
+.setup > .button { margin-top: 2px; }
+.field { display: grid; gap: 6px; }
+.segments { display: flex; gap: 4px; }
+.segment { flex: 1 1 auto; min-height: 44px; padding: 0 4px; background: #0b2531; box-shadow: inset 0 0 0 2px #1d5060; color: var(--muted); }
+.segment[aria-checked="true"] { background: var(--gold); color: var(--ink); box-shadow: inset 0 -4px 0 #d9782c; }
+.avatar-picker { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.avatar-option { padding: 3px; opacity: .6; }
+.avatar-option img { width: 100%; max-width: 64px; margin: auto; }
+.avatar-option[aria-checked="true"] { opacity: 1; box-shadow: 0 0 0 3px var(--gold); }
+.input {
+  width: 100%; height: 48px; padding: 0 12px; border: 0; border-radius: 0; background: var(--cream); color: var(--ink);
+  box-shadow: inset 3px 3px 0 #d8b98a; -webkit-user-select: text; user-select: text;
+}
+.input::placeholder { color: #8d6f5a; }
+.join { grid-template-columns: 1fr auto; align-items: center; margin-top: auto; }
+.join .code { font-size: 30px; text-align: center; padding: 0; }
+.join .code::placeholder { font-size: 20px; }
+
+/* Sala */
+.room-code { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.room-code span { width: 48px; height: 56px; display: grid; place-items: center; font-size: 40px; background: var(--cream); color: var(--ink); box-shadow: inset 0 -5px 0 #d8b98a, 0 0 0 3px var(--ink); }
+.seats { display: grid; gap: 8px; }
+.seat { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 6px 10px; background: rgb(18 54 68 / .92); box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px #1d5060; }
+.seat-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seat.empty { color: var(--muted); }
+.seat.empty .avatar { box-shadow: inset 0 0 0 2px #2f6470; }
+.seat.offline .avatar { filter: grayscale(1) brightness(.7); }
+.status { text-align: center; min-height: 24px; text-shadow: 2px 2px 0 var(--ink); margin-top: auto; }
+
+/* Reglas */
+.rules .dialog-body { gap: 10px; }
+.cards { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; }
+.cards::-webkit-scrollbar { display: none; }
+.card { flex: 0 0 100%; scroll-snap-align: center; display: grid; grid-template-rows: 100px auto 1fr; gap: 10px; text-align: center; padding: 0 4px; }
+.card h3 { color: var(--gold); }
+.card p { text-wrap: balance; }
+.card-art { display: flex; align-items: center; justify-content: center; gap: 6px; background: #0b2531; isolation: isolate; }
+.card-art b { font-weight: 400; font-size: 30px; color: var(--gold); }
+.card-art .drop { translate: 0 22px; animation: drop 1.6s steps(6) infinite alternate; }
+@keyframes drop { from { translate: 0 -4px; } }
+.dots { display: flex; justify-content: center; gap: 8px; }
+.dots i { width: 8px; height: 8px; background: #2f6470; }
+.dots .on { background: var(--gold); }
+
+.pause .dialog-box { max-width: 320px; }
+.emote-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

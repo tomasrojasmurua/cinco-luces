@@ -1,0 +1,62 @@
+/**
+ * @typedef {import('../core/types.js').Player} Player
+ * @typedef {import('../core/types.js').GameEvent} GameEvent
+ * @typedef {import('./table.js').SavedTable} SavedTable
+ */
+import { Session } from './session.js';
+import { Table } from './table.js';
+import { local } from './storage.js';
+
+const SAVE_KEY = 'solo';
+const ME = 0;
+
+export const savedSolo = () => /** @type {SavedTable|null} */ (local.get(SAVE_KEY, null));
+
+/** Partida contra la IA en este dispositivo. Se guarda sola tras cada jugada. */
+export class SoloSession extends Session {
+  /** @type {Table} */ #table;
+
+  /** @param {Player[]} players @param {SavedTable|null} [saved] */
+  constructor(players, saved = null) {
+    super();
+    const onChange = (/** @type {GameEvent[]} */ events) => this.#publish(events);
+    this.#table = saved ? new Table(saved, onChange) : Table.deal(players, onChange);
+    this.snapshot = this.#table.snapshotFor(ME);
+    this.#persist();
+  }
+
+  /** @param {import('../core/types.js').Action} action */
+  act(action) { return this.#table.act(ME, action); }
+
+  /** @param {boolean} paused */
+  setPaused(paused) { this.#table.setPaused(paused ? this.#table.players[ME].name : null); }
+
+  rematch() {
+    const { players } = this.#table;
+    this.#table.close();
+    this.#table = Table.deal(players, (events) => this.#publish(events));
+    this.#publish([]);
+  }
+
+  close() {
+    this.#table.close();
+    super.close();
+  }
+
+  leave() {
+    local.remove(SAVE_KEY);
+    this.close();
+  }
+
+  /** @param {GameEvent[]} events */
+  #publish(events) {
+    this.snapshot = this.#table.snapshotFor(ME);
+    this.#persist();
+    this.emit('game', { snapshot: this.snapshot, events });
+  }
+
+  #persist() {
+    if (this.#table.state.phase === 'over') local.remove(SAVE_KEY);
+    else local.set(SAVE_KEY, this.#table.save());
+  }
+}

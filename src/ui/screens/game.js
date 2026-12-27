@@ -1,0 +1,369 @@
+/**
+ * Tablero. Recibe instantáneas de la sesión, las encola y las muestra una a una con su animación.
+ *
+ * @typedef {import('../../core/types.js').Snapshot} Snapshot
+ * @typedef {import('../../core/types.js').GameEvent} GameEvent
+ * @typedef {import('../../core/types.js').Action} Action
+ */
+import { avatar, button, describe, icon, iconButton, lantern, openDialog, toast } from '../components.js';
+import { play, vibrate } from '../../audio/audio.js';
+import { profile, updateProfile } from '../../session/profile.js';
+import { openCallSheet, presentCall } from '../call.js';
+import { h, wait } from '../dom.js';
+import { capture, flyFrom, sendGhost, settle } from '../motion.js';
+import { Notes } from '../notes.js';
+import { rackElement } from '../rack.js';
+import { openRules } from '../rules.js';
+import { openSettings } from '../settings.js';
+import { COLOR_NAMES, EMOTES, LINKS } from '../strings.js';
+
+const BEAT_MS = 620;
+const BUBBLE_MS = 2000;
+/** Con más de esta cantidad de novedades en espera, se muestra directo el estado final. */
+const MAX_BACKLOG = 3;
+
+/** @typedef {{ close: () => void }} Closable */
+
+export class GameScreen {
+  #app;
+  #session;
+  /** @type {{ snapshot: Snapshot, events: GameEvent[] }[]} */ #queue = [];
+  /** @type {Snapshot} */ #shown;
+  /** Farol destapado con el que se va a preguntar. @type {number|null} */ #selected = null;
+  /** @type {Closable|null} */ #pauseDialog = null;
+  /** @type {Closable|null} */ #callSheet = null;
+  /** @type {Closable|null} */ #results = null;
+  #presenting = false;
+  #disposed = false;
+
+  #turn = h('div', { class: 'turn', role: 'status' });
+  #rivals = h('div', { class: 'rivals' });
+  #supply = h('div', { class: 'supply', role: 'group', 'aria-label': 'Reserva' });
+  #pool = h('div', { class: 'pool', role: 'group', 'aria-label': 'Faroles destapados' });
+  #prompt = h('div', { class: 'prompt', role: 'status' });
+  #rack = h('div', { class: 'my-rack' });
+  #link = h('div', { class: 'link', role: 'status', hidden: true });
+  #callButton;
+  /** @type {Notes} */ #notes;
+
+  /** @param {import('../app.js').App} app @param {import('../../session/session.js').Session} session */
+  constructor(app, session) {
+    this.#app = app;
+    this.#session = session;
+    this.#shown = /** @type {Snapshot} */ (session.snapshot);
+    this.#notes = new Notes({ allowLogic: session.role === 'solo', onChange: () => this.#renderRack() });
+    this.#callButton = button('¡Cinco luces!', () => this.#openCall(), { tone: 'coral', wide: true });
+
+    this.element = h('section', { class: 'game' },
+      h('header', { class: 'topbar' },
+        iconButton('pause', 'Pausa', () => session.setPaused(true)),
+        this.#turn,
+        session.role === 'solo'
+          ? iconButton('help', 'Reglas', () => openRules())
+          : iconButton('chat', 'Reaccionar', () => this.#openEmotes())),
+      this.#link, this.#rivals,
+      h('div', { class: 'table' }, this.#supply, this.#pool),
+      this.#prompt, this.#rack, this.#notes.element,
+      h('footer', { class: 'dock' }, this.#callButton,
+        iconButton('eraser', 'Borrar mis marcas', () => { this.#notes.erase(); toast('Libreta limpia'); })));
+
+    session.on('game', (update) => { this.#queue.push(update); this.#drain(); });
+    session.on('emote', ({ seat, emote }) => this.#say(seat, EMOTES[emote] ?? '', 'emote'));
+    session.on('link', (link) => {
+      this.#link.hidden = link === 'online';
+      this.#link.textContent = LINKS[link];
+    });
+    this.#render();
+    this.#syncPause();
+    if (this.#shown.view.phase === 'over') this.#showResults();
+  }
+
+  dispose() {
+    this.#disposed = true;
+    this.#pauseDialog?.close();
+    this.#callSheet?.close();
+    this.#results?.close();
+  }
+
+  get #view() { return this.#shown.view; }
+  get #myRack() { return this.#view.racks[this.#view.me]; }
+  get #myTurn() { return this.#view.turn === this.#view.me && this.#myRack.status === 'playing' && this.#view.phase !== 'over'; }
+
+  /* ---------- Llegada de novedades ---------- */
+
+  async #drain() {
+    if (this.#presenting) return;
+    this.#presenting = true;
+    while (this.#queue.length && !this.#disposed) {
+      const update = /** @type {{ snapshot: Snapshot, events: GameEvent[] }} */ (this.#queue.shift());
+      await this.#present(update, this.#queue.length >= MAX_BACKLOG);
+    }
+    this.#presenting = false;
+  }
+
+  /** @param {{ snapshot: Snapshot, events: GameEvent[] }} update @param {boolean} hurry */
+  async #present({ snapshot, events }, hurry) {
+    const isNewGame = snapshot.view.id !== this.#view.id;
+    if (isNewGame) {
+      this.#results?.close();
+      this.#callSheet?.close();
+      this.#selected = null;
+    }
+    const call = events.find((event) => event.type === 'call');
+    if (call) {
+      this.#callSheet?.close();
+      await presentCall(snapshot.players[call.seat], call);
+      if (this.#disposed) return;
+    }
+    const clue = events.find((event) => event.type === 'sort' || event.type === 'compare' || event.type === 'reveal');
+    const before = capture(this.element);
+    const wasMyTurn = this.#myTurn && !isNewGame;
+    this.#shown = snapshot;
+    if (this.#selected !== null && !this.#view.pool.includes(this.#selected)) this.#selected = null;
+    this.#render();
+    this.#syncPause();
+    if (clue) this.#animate(clue, before);
+    if (this.#myTurn && !wasMyTurn && !this.#shown.pausedBy) {
+      play('turn');
+      vibrate(25);
+    }
+    if (clue && !hurry) await wait(BEAT_MS);
+    if (events.some((event) => event.type === 'over') || (this.#view.phase === 'over' && !this.#results)) this.#showResults();
+  }
+
+  /** @param {Extract<GameEvent, { type: 'reveal'|'sort'|'compare' }>} event @param {Map<string, DOMRect>} before */
+  #animate(event, before) {
+    const mine = event.seat === this.#view.me;
+    if (event.type === 'reveal') {
+      settle(this.#pool, before);
+      const target = this.#pool.querySelector(`[data-key="t${event.tile}"]`);
+      const source = this.#supply.querySelector(`[data-color="${(event.tile - 1) % 5}"] .lantern`);
+      if (target && source) flyFrom(target, source.getBoundingClientRect(), 560, true);
+      play('reveal');
+      return;
+    }
+    settle(this.element, before);
+    const from = before.get(`t${event.tile}`);
+    if (!mine && from) {
+      const panel = this.#rivals.querySelector(`[data-seat="${event.seat}"]`);
+      if (panel) sendGhost(lantern({ tile: event.tile }), from, panel.getBoundingClientRect());
+    }
+    if (event.type === 'sort') {
+      play('sort');
+      this.#say(mine ? event.neighbor : event.seat, mine ? '¡Va aquí!' : `Ordena ${event.tile}`);
+      if (mine) this.#flash(`[data-notch="${event.notch}"]`);
+    } else {
+      play(event.match ? 'yes' : 'no');
+      this.#say(mine ? event.neighbor : event.seat, mine ? (event.match ? 'Sí, iguales' : 'No') : `Compara ${event.tile}`);
+      if (mine) this.#flash(`[data-slot="${event.slot}"]`);
+    }
+  }
+
+  /** @param {string} selector */
+  #flash(selector) {
+    this.#rack.querySelector(selector)?.classList.add('flash');
+  }
+
+  /** @param {number} seat @param {string} text @param {string} [kind] */
+  #say(seat, text, kind = '') {
+    if (!text) return;
+    const anchor = seat === this.#view.me ? this.#turn : this.#rivals.querySelector(`[data-seat="${seat}"]`);
+    if (!anchor) return;
+    if (kind === 'emote') play('emote');
+    anchor.querySelector('.bubble')?.remove();
+    const bubble = h('span', { class: `bubble ${kind}` }, text);
+    anchor.append(bubble);
+    setTimeout(() => bubble.remove(), BUBBLE_MS);
+  }
+
+  /* ---------- Dibujo ---------- */
+
+  #render() {
+    this.#renderTurn();
+    this.#renderRivals();
+    this.#renderTable();
+    this.#notes.update(this.#view);
+    this.#renderRack();
+    this.#renderPrompt();
+    this.#callButton.disabled = this.#myRack.status !== 'playing' || this.#view.phase === 'over';
+  }
+
+  #renderTurn() {
+    const { players } = this.#shown;
+    const player = players[this.#view.turn];
+    const bubble = this.#turn.querySelector('.bubble');
+    this.#turn.classList.toggle('mine', this.#myTurn);
+    this.#turn.replaceChildren(avatar(player.avatar, 'small'), h('span', null, this.#myTurn ? 'Tu turno' : player.name));
+    if (bubble) this.#turn.append(bubble);
+  }
+
+  #renderRivals() {
+    const { racks, me, turn, phase } = this.#view;
+    const count = racks.length;
+    /** @type {Map<string, Element>} */
+    const bubbles = new Map([...this.#rivals.querySelectorAll('.bubble')].map((b) => [b.closest('.rival')?.getAttribute('data-seat') ?? '', b]));
+    // En sentido horario a partir de mí, como alrededor de una mesa.
+    const seats = Array.from({ length: count - 1 }, (_, i) => (me + 1 + i) % count);
+    this.#rivals.dataset.count = String(seats.length);
+    this.#rivals.replaceChildren(...seats.map((seat) => {
+      const player = this.#shown.players[seat];
+      const rack = racks[seat];
+      const panel = h('button', {
+        type: 'button', 'data-seat': seat, 'aria-label': `Ver pistas de ${player.name}`, onclick: () => this.#openRival(seat),
+        class: `rival ${rack.status}${turn === seat && phase !== 'over' ? ' active' : ''}${player.online === false ? ' offline' : ''}`,
+      },
+      h('span', { class: 'rival-head' }, avatar(player.avatar, 'small'), h('span', { class: 'rival-name' }, player.name), player.online === false && icon('offline', '#ff9d80')),
+      h('span', { class: 'rival-tiles' }, rack.slots.map(({ color, tile }) => lantern({ color, tile }))));
+      const bubble = bubbles.get(String(seat));
+      if (bubble) panel.append(bubble);
+      return panel;
+    }));
+  }
+
+  #renderTable() {
+    const { supply, pool, phase } = this.#view;
+    const revealing = this.#myTurn && phase === 'reveal' && !this.#session.busy;
+    const asking = this.#myTurn && phase === 'clue' && !this.#session.busy;
+    this.#supply.classList.toggle('ready', revealing);
+    this.#pool.classList.toggle('ready', asking);
+    this.#supply.replaceChildren(...supply.map((left, color) => h('button', {
+      type: 'button', class: 'stack-button', 'data-color': color, disabled: !revealing || left === 0,
+      'aria-label': `Destapar ${COLOR_NAMES[color]}, quedan ${left}`, onclick: () => this.#act({ type: 'reveal', color }),
+    }, lantern({ color }), h('b', null, left))));
+    this.#pool.replaceChildren(...pool.map((tile) => h('button', {
+      type: 'button', class: `pool-button${tile === this.#selected ? ' selected' : ''}`, disabled: !asking,
+      'aria-label': describe((tile - 1) % 5, tile), 'aria-pressed': String(tile === this.#selected), onclick: () => this.#select(tile),
+    }, lantern({ tile, key: `t${tile}` }))));
+  }
+
+  #renderRack() {
+    const comparing = this.#selected !== null && this.#myTurn;
+    this.#rack.classList.toggle('comparing', comparing);
+    this.#rack.replaceChildren(rackElement(this.#myRack, {
+      pencil: (color) => this.#notes.solved(color),
+      onPick: comparing ? (slot) => this.#act({ type: 'compare', tile: /** @type {number} */ (this.#selected), slot }) : undefined,
+    }));
+  }
+
+  #renderPrompt() {
+    this.#prompt.replaceChildren(...this.#promptContent());
+  }
+
+  /** @returns {(Node|string)[]} */
+  #promptContent() {
+    const { phase, turn } = this.#view;
+    const player = this.#shown.players[turn];
+    if (this.#myRack.status === 'out') return ['Estás fuera: mira el final'];
+    if (phase === 'final') return ['No quedan pistas: ¡canta!'];
+    if (!this.#myTurn) {
+      if (player.online === false && !player.autopilot && this.#session.role === 'host') {
+        const host = /** @type {import('../../session/host.js').HostSession} */ (this.#session);
+        return [`${player.name} se fue`, button('Juega la IA', () => host.coverSeat(turn), { icon: 'bot' })];
+      }
+      return [phase === 'reveal' ? 'Está destapando…' : 'Está preguntando…'];
+    }
+    if (this.#session.busy) return ['…'];
+    if (phase === 'reveal') return ['Destapa: elige un color'];
+    if (this.#selected === null) return ['Elige un farol de la mesa'];
+    const tile = this.#selected;
+    return [button('Ordenar', () => this.#act({ type: 'sort', tile }), { tone: 'gold', icon: 'sort' }), h('span', null, 'o compara', h('br'), 'con uno tuyo')];
+  }
+
+  /* ---------- Acciones ---------- */
+
+  /** @param {number} tile */
+  #select(tile) {
+    this.#selected = this.#selected === tile ? null : tile;
+    play('select');
+    vibrate(8);
+    this.#renderTable();
+    this.#renderRack();
+    this.#renderPrompt();
+  }
+
+  /** @param {Action} action */
+  #act(action) {
+    vibrate(12);
+    if (this.#session.act(action)) {
+      play('error');
+      return;
+    }
+    if (!this.#session.busy) return;
+    // Online: se bloquea el tablero hasta que quien aloja confirme.
+    if (action.type !== 'call') this.#selected = null;
+    this.#renderTable();
+    this.#renderRack();
+    this.#renderPrompt();
+  }
+
+  #openCall() {
+    this.#callSheet = openCallSheet(this.#view, this.#notes, (numbers) => this.#act({ type: 'call', numbers }));
+  }
+
+  /** @param {number} seat */
+  #openRival(seat) {
+    const player = this.#shown.players[seat];
+    openDialog({ title: player.name, class: 'rival-detail', body: [rackElement(this.#view.racks[seat])] });
+  }
+
+  #openEmotes() {
+    const dialog = openDialog({
+      class: 'emotes', title: 'Di algo',
+      body: [h('div', { class: 'emote-grid' }, EMOTES.map((text, i) => button(text, () => { dialog.close(); this.#session.sendEmote(i); })))],
+    });
+  }
+
+  #syncPause() {
+    const { pausedBy } = this.#shown;
+    if (!pausedBy) {
+      this.#pauseDialog?.close();
+      this.#pauseDialog = null;
+      return;
+    }
+    if (this.#pauseDialog) return;
+    this.#callSheet?.close();
+    const online = this.#session.role !== 'solo';
+    this.#pauseDialog = openDialog({
+      title: 'Pausa', class: 'pause', dismissible: false,
+      body: [online && h('p', { class: 'hint' }, `Pausó ${pausedBy}`)],
+      actions: [
+        button('Seguir', () => this.#session.setPaused(false), { tone: 'gold', wide: true, icon: 'play' }),
+        button('Reglas', () => openRules(), { wide: true, icon: 'help' }),
+        button('Ajustes', () => openSettings(() => this.#render()), { wide: true, icon: 'gear' }),
+        button(online ? 'Dejar la sala' : 'Salir al inicio', () => (online ? this.#app.leaveRoom() : this.#app.goHome()), { tone: 'coral', wide: true, icon: 'back' }),
+      ],
+    });
+  }
+
+  #showResults() {
+    if (this.#results || this.#disposed) return;
+    const { view, players } = this.#shown;
+    const winner = /** @type {number} */ (view.winner);
+    const won = winner === view.me;
+    this.#callSheet?.close();
+    if (won) {
+      this.#app.scene.celebrate();
+      play('win');
+    }
+    if (this.#session.role === 'solo') updateProfile({ games: profile.games + 1, wins: profile.wins + Number(won) });
+
+    const role = this.#session.role;
+    const order = [winner, ...players.keys()].filter((seat, i, all) => all.indexOf(seat) === i);
+    this.#results = openDialog({
+      class: 'results', dismissible: false,
+      body: [
+        h('div', { class: 'winner' }, icon('crown', '#ffcf5c'), avatar(players[winner].avatar, 'big')),
+        h('h2', null, won ? '¡Ganaste!' : `Ganó ${players[winner].name}`),
+        h('ul', { class: 'final-racks' }, order.map((seat) => h('li', { class: view.racks[seat].status },
+          avatar(players[seat].avatar, 'small'), h('span', { class: 'rival-tiles' }, view.racks[seat].slots.map(({ color, tile }) => lantern({ color, tile })))))),
+        role === 'solo' && h('p', { class: 'hint' }, `Victorias: ${profile.wins} de ${profile.games}`),
+        role === 'guest' && h('p', { class: 'hint' }, `${players[0].name} puede dar la revancha`),
+      ],
+      actions: [
+        role !== 'guest' && button('Revancha', () => this.#session.rematch(), { tone: 'gold', wide: true, icon: 'play' }),
+        button(role === 'solo' ? 'Inicio' : 'Dejar la sala', () => (role === 'solo' ? this.#app.goHome() : this.#app.leaveRoom()), { wide: true, icon: 'back' }),
+      ].filter((action) => action !== false),
+      onClose: () => { this.#results = null; },
+    });
+  }
+}

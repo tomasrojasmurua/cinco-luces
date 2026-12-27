@@ -1,1 +1,57 @@
-# cinco-luces
+# Cinco Luces
+
+Juego de deducción en pixel art para 2 a 4 personas, pensado para celulares. Se juega online con un código de sala o contra la IA.
+
+Todos ven los números de tus cinco faroles menos tú. Pregunta, descarta y canta «¡Cinco luces!» antes que el resto.
+
+## Publicar en GitHub Pages
+
+1. Sube el contenido de esta carpeta a la raíz de un repositorio público.
+2. En **Settings → Pages**, elige **Deploy from a branch**, rama `main`, carpeta `/ (root)`.
+3. En un par de minutos el juego queda en `https://TU-USUARIO.github.io/TU-REPOSITORIO/`.
+
+No hay que compilar ni instalar nada.
+
+## Reglas
+
+- Hay 60 faroles: números del 1 al 60, cinco colores y 1, 2 o 3 chispas.
+- Cada persona recibe uno de cada color, de espaldas y de menor a mayor.
+- En tu turno **destapas** un farol y luego **preguntas** con uno de los que están a la vista:
+  - **Ordenar:** el farol se ubica en tu fila, entre los que corresponde.
+  - **Comparar:** sabes si tiene las mismas chispas que uno tuyo.
+- Puedes **cantar** en cualquier momento, incluso fuera de turno, una sola vez. Si aciertas, ganas. Si fallas, quedas fuera.
+- Si solo queda una persona sin fallar, gana.
+
+## Cómo funciona el online
+
+Quien crea la sala tiene la partida en su teléfono, valida las jugadas y envía a cada persona solo lo que puede ver. Los mensajes viajan cifrados, con una clave derivada del código de sala, por servidores MQTT públicos y gratuitos. El juego usa varios a la vez para tolerar la caída de alguno.
+
+- Si alguien recarga o cambia de aplicación, recupera su lugar.
+- Si alguien no vuelve, quien creó la sala puede dejar que la IA juegue sus turnos.
+- Quien creó la sala debe mantener el juego abierto mientras dure la partida.
+- Los servidores son de cortesía, sin garantía de servicio. Se cambian en `RELAYS`, en `src/net/channel.js`.
+
+## Desarrollo
+
+Requiere Node 20 o superior. No tiene dependencias.
+
+```
+npm start            # http://localhost:8080
+npm test             # reglas, IA y red
+npm run typecheck    # requiere TypeScript instalado
+node tools/relay.mjs # servidor de salas local: abrir con ?relay=ws://localhost:9001
+```
+
+| Carpeta | Contenido |
+| --- | --- |
+| `src/core` | Reglas y deducción: funciones puras, sin interfaz ni red |
+| `src/ai` | Decisiones de la IA, con la misma información que una persona |
+| `src/session` | Partida en solitario, como anfitrión o como invitado |
+| `src/net` | Conexión, códigos y cifrado |
+| `src/ui` | Pantallas y componentes |
+| `src/art`, `src/audio` | Gráficos y sonido generados por código |
+| `tools` | Tipografía, servidor local y servidor de salas de prueba |
+
+## Créditos
+
+Proyecto de fans, sin fines de lucro. La mecánica se inspira en el juego de mesa *Got Five!*, de Yoann Levet (Blue Orange). Nombre, personajes, gráficos, tipografía, música y textos son originales. No está afiliado a sus autores ni a su editorial.
