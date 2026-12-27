@@ -11,7 +11,7 @@ import { COLOR_COUNT, colorOf, TILE_COUNT } from '../../core/tiles.js';
 import { profile, updateProfile } from '../../session/profile.js';
 import { openCallSheet, presentCall } from '../call.js';
 import { h, wait } from '../dom.js';
-import { compareTile, hurry, revealTile, sortTile } from '../choreography.js';
+import { compareTile, revealTile, setTempo, sortTile } from '../choreography.js';
 import { openLog } from '../log.js';
 import { capture } from '../motion.js';
 import { Notes } from '../notes.js';
@@ -22,6 +22,7 @@ import { COLOR_NAMES, EMOTES, LINKS } from '../strings.js';
 
 const BEAT_MS = 260;
 const BUBBLE_MS = 2000;
+const EMOTE_PAUSE_MS = 1000;
 /** Con más de esta cantidad de novedades en espera, se muestra directo el estado final. */
 const MAX_BACKLOG = 3;
 
@@ -38,10 +39,11 @@ export class GameScreen {
   /** @type {Closable|null} */ #results = null;
   /** Contra la IA, dejar la app no regala turnos. */
   #pauseWhenHidden = () => { if (document.hidden && this.#session.role === 'solo') this.#session.setPaused(true); };
+  #lastEmote = -EMOTE_PAUSE_MS;
   #presenting = false;
   #disposed = false;
 
-  #turn = h('button', { class: 'turn', type: 'button', onclick: () => openLog(this.#shown) });
+  #turn = h('button', { class: 'turn', type: 'button', 'aria-live': 'polite', onclick: () => openLog(this.#shown) });
   #rivals = h('div', { class: 'rivals' });
   #supply = h('div', { class: 'supply', role: 'group', 'aria-label': 'Reserva' });
   #pool = h('div', { class: 'pool', role: 'group', 'aria-label': 'Faroles destapados' });
@@ -74,8 +76,11 @@ export class GameScreen {
 
     session.on('game', (update) => {
       this.#queue.push(update);
-      // Si la novedad es mía, lo que se esté mostrando no debe hacerme esperar.
-      if (update.events.some((event) => 'seat' in event && event.type !== 'turn' && event.seat === this.#view.me)) hurry();
+      if (this.#presenting) {
+        // Si la novedad es mía, lo que se esté mostrando no debe hacerme esperar.
+        const mine = update.events.some((event) => event.type !== 'turn' && event.type !== 'over' && event.seat === this.#view.me);
+        setTempo(mine ? 3.5 : 2);
+      }
       this.#drain();
     });
     session.on('emote', ({ seat, emote }) => this.#say(seat, EMOTES[emote] ?? '', 'emote'));
@@ -84,6 +89,7 @@ export class GameScreen {
       this.#link.textContent = LINKS[link];
     });
     document.addEventListener('visibilitychange', this.#pauseWhenHidden);
+    this.#app.scene.showWater(false);
     this.#render();
     this.#syncPause();
     if (this.#shown.view.phase === 'over') this.#showResults();
@@ -92,6 +98,7 @@ export class GameScreen {
   dispose() {
     this.#disposed = true;
     this.#app.scene.setWeather('calm');
+    this.#app.scene.showWater(true);
     document.removeEventListener('visibilitychange', this.#pauseWhenHidden);
     this.#pauseDialog?.close();
     this.#callSheet?.close();
@@ -118,9 +125,11 @@ export class GameScreen {
     this.#presenting = true;
     while (this.#queue.length && !this.#disposed) {
       const update = /** @type {{ snapshot: Snapshot, events: GameEvent[] }} */ (this.#queue.shift());
+      setTempo(1 + this.#queue.length * 0.8);
       await this.#present(update, this.#queue.length >= MAX_BACKLOG);
     }
     this.#presenting = false;
+    setTempo(1);
   }
 
   /** @param {{ snapshot: Snapshot, events: GameEvent[] }} update @param {boolean} hurried */
@@ -339,8 +348,10 @@ export class GameScreen {
     vibrate(12);
     this.element.querySelector('.ribbon')?.remove();
     if (this.#session.act(action)) {
+      // Un toque de más mientras el tablero se actualiza no es un error de la persona.
+      if (action.type !== 'call') return;
       play('error');
-      if (action.type === 'call') toast('No llegó. Canta otra vez');
+      toast('No llegó. Canta otra vez');
       return;
     }
     if (!this.#session.busy) return;
@@ -367,10 +378,18 @@ export class GameScreen {
     openDialog({ title: player.name, class: 'rival-detail', body: [rackElement(this.#view.racks[seat])] });
   }
 
+  /** @param {number} emote */
+  #sendEmote(emote) {
+    const now = performance.now();
+    if (now - this.#lastEmote < EMOTE_PAUSE_MS) return;
+    this.#lastEmote = now;
+    this.#session.sendEmote(emote);
+  }
+
   #openEmotes() {
     const dialog = openDialog({
       class: 'emotes', title: 'Di algo',
-      body: [h('div', { class: 'emote-grid' }, EMOTES.map((text, i) => button(text, () => { dialog.close(); this.#session.sendEmote(i); })))],
+      body: [h('div', { class: 'emote-grid' }, EMOTES.map((text, i) => button(text, () => { dialog.close(); this.#sendEmote(i); })))],
     });
   }
 
@@ -403,6 +422,7 @@ export class GameScreen {
     const won = winner === view.me;
     this.#callSheet?.close();
     this.element.classList.add('ended');
+    this.#app.scene.showWater(true);
     if (won) {
       this.#app.scene.celebrate(10);
       this.#app.scene.releaseMany(26);
@@ -426,11 +446,14 @@ export class GameScreen {
       ],
       actions: [
         role !== 'guest' && button('Revancha', () => this.#session.rematch(), { tone: 'gold', wide: true, icon: 'play' }),
-        button(role === 'solo' ? 'Inicio' : 'Dejar la sala', () => (role === 'solo' ? this.#app.goHome() : this.#app.leaveRoom()), { wide: true, icon: 'back' }),
+        h('div', { class: 'row' },
+          role === 'host' && button('Sala', () => /** @type {import('../../session/host.js').HostSession} */ (this.#session).openLobby(), { icon: 'people' }),
+          button(role === 'solo' ? 'Inicio' : 'Salir', () => (role === 'solo' ? this.#app.goHome() : this.#app.leaveRoom()), { icon: 'back' })),
       ].filter((action) => action !== false),
       onClose: () => {
         this.#results = null;
         this.element.classList.remove('ended');
+        this.#app.scene.showWater(false);
       },
     });
   }

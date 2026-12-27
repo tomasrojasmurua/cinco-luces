@@ -17,9 +17,13 @@ const BASE_HEIGHT = 56;
 /** Viajes en curso. @type {Set<Animation>} */
 const journeys = new Set();
 
-/** Acelera lo que esté en pantalla: quien juega rápido no debe esperar. */
-export function hurry() {
-  for (const animation of journeys) animation.updatePlaybackRate(3.5);
+/** Ritmo actual: sube cuando hay novedades esperando, para que nadie mire una mesa atrasada. */
+let tempo = 1;
+
+/** @param {number} rate */
+export function setTempo(rate) {
+  tempo = rate;
+  for (const animation of journeys) animation.updatePlaybackRate(rate);
 }
 
 /** @param {DOMRect} rect @param {number} [width] @returns {Spot} */
@@ -37,6 +41,9 @@ const keyframe = ({ spot, at, flip = 1, easing = 'ease-in-out' }) => {
 /** @param {HTMLElement} node @param {Stop[]} stops @param {number} duration @param {number} color */
 async function fly(node, stops, duration, color) {
   const animation = node.animate(stops.map(keyframe), { duration, fill: 'forwards' });
+  animation.playbackRate = tempo;
+  // En segundo plano el navegador congela las animaciones: la partida no puede quedarse esperando.
+  const rescue = setTimeout(() => animation.finish(), duration + 1500);
   journeys.add(animation);
   let alive = true;
   let last = node.getBoundingClientRect();
@@ -49,6 +56,7 @@ async function fly(node, stops, duration, color) {
   };
   requestAnimationFrame(follow);
   await animation.finished.catch(() => {});
+  clearTimeout(rescue);
   alive = false;
   journeys.delete(animation);
 }
@@ -117,7 +125,7 @@ export async function sortTile({ tile, from, target, neighbors, notch }) {
       setTimeout(() => {
         play('tick', i * 2);
         neighbors[i].animate([{ transform: 'none' }, { transform: 'translateY(-5px)' }, { transform: 'none' }], 200);
-      }, duration * (0.4 + (0.36 * (i + 0.5)) / Math.max(1, notch)));
+      }, (duration / tempo) * (0.4 + (0.36 * (i + 0.5)) / Math.max(1, notch)));
     }
     await fly(node, [
       { spot: spotOf(from), at: 0, easing: 'ease-out' }, { spot: start, at: 0.38 }, { spot: above, at: 0.78 },
@@ -148,7 +156,7 @@ export async function compareTile({ tile, from, own, target, match }) {
     own.animate(match
       ? [{ filter: 'brightness(1)' }, { filter: 'brightness(2.2)' }, { filter: 'brightness(1)' }]
       : [{ transform: 'none' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }], 320);
-    await wait(520);
+    await wait(520 / tempo);
     stamp.remove();
     await fly(node, [{ spot: face, at: 0 }, { spot: spotOf(seat.getBoundingClientRect()), at: 1, easing: 'ease-in' }], 260, color);
   });
@@ -157,6 +165,7 @@ export async function compareTile({ tile, from, own, target, match }) {
 
 /** @param {HTMLElement} target @param {number} color */
 function land(target, color) {
+  if (!target.isConnected) return; // el tablero se redibujó durante el viaje
   burst(target.getBoundingClientRect(), color, 10, 0.6);
   target.animate([{ filter: 'brightness(2.4)' }, { filter: 'brightness(1)' }], { duration: 420, easing: 'steps(5)' });
 }

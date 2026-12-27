@@ -45,7 +45,7 @@ body {
 #scene { position: fixed; inset: 0 auto auto 0; z-index: -1; image-rendering: pixelated; }
 #app { position: relative; max-width: 460px; margin: 0 auto; }
 
-img { image-rendering: pixelated; -webkit-user-drag: none; display: block; }
+img { image-rendering: pixelated; -webkit-user-drag: none; -webkit-touch-callout: none; display: block; }
 h1, h2, h3, p, ul { margin: 0; padding: 0; font: inherit; }
 ul { list-style: none; }
 button, input { font: inherit; color: inherit; }

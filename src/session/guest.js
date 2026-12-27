@@ -4,19 +4,25 @@
  */
 import { Channel } from '../net/channel.js';
 import { Session } from './session.js';
-import { local } from './storage.js';
+import { local, ROOM_LIFETIME_MS } from './storage.js';
 
 const SAVE_KEY = 'guest';
 const HEARTBEAT_MS = 3000;
+/** Una jugada sin respuesta se reenvía pronto: es lo único que alguien está esperando. */
+const RESEND_MS = 1200;
 const HOST_SILENT_MS = 11000;
 
-export const savedSeat = () => /** @type {{ code: string, me: Player }|null} */ (local.get(SAVE_KEY, null));
+export function savedSeat() {
+  const saved = /** @type {{ code: string, me: Player, at?: number }|null} */ (local.get(SAVE_KEY, null));
+  return saved && Date.now() - (saved.at ?? 0) < ROOM_LIFETIME_MS ? saved : null;
+}
 
 /** Se une a una sala ajena. Muestra lo que envía quien aloja y le pide cada jugada. */
 export class GuestSession extends Session {
   /** @type {Channel} */ #channel;
   /** @type {ReturnType<typeof setInterval>|undefined} */ #heartbeat;
   /** @type {{ nonce: number, action: Action }|null} */ #pending = null;
+  /** @type {ReturnType<typeof setTimeout>|undefined} */ #retry;
   #seq = -1;
   #hostSeen = 0;
   #joined = false;
@@ -34,7 +40,7 @@ export class GuestSession extends Session {
   }
 
   async open() {
-    local.set(SAVE_KEY, { code: this.code, me: this.me });
+    local.set(SAVE_KEY, { code: this.code, me: this.me, at: Date.now() });
     this.#channel.on('message', (message) => this.#receive(message));
     this.#channel.on('link', (online) => {
       this.#online = online;
@@ -52,6 +58,7 @@ export class GuestSession extends Session {
     this.busy = true;
     this.#pending = { nonce: Date.now(), action };
     this.#channel.send('act', this.#pending);
+    this.#resend();
     return null;
   }
 
@@ -63,6 +70,7 @@ export class GuestSession extends Session {
 
   close() {
     clearInterval(this.#heartbeat);
+    clearTimeout(this.#retry);
     this.#channel.close();
     super.close();
   }
@@ -72,13 +80,21 @@ export class GuestSession extends Session {
     this.#channel.send('leave').finally(() => this.close());
   }
 
+  #resend() {
+    clearTimeout(this.#retry);
+    this.#retry = setTimeout(() => {
+      if (!this.#pending) return;
+      this.#channel.send('act', this.#pending);
+      this.#resend();
+    }, RESEND_MS);
+  }
+
   #hello() {
     this.#channel.send('hello', { name: this.me.name, avatar: this.me.avatar });
   }
 
   #beat() {
     if (!this.#joined) this.#hello();
-    else if (this.#pending) this.#channel.send('act', this.#pending);
     else this.#channel.send('ping', { seq: this.#seq });
     this.#reportLink();
   }

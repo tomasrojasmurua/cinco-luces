@@ -8,7 +8,7 @@ import { h } from './dom.js';
 import { COLOR_NAMES } from './strings.js';
 
 /** @param {import('../art/icons.js').IconName} name @param {string} [color] */
-export const icon = (name, color) => h('img', { class: 'icon', src: iconUrl(name, color), alt: '', draggable: false });
+export const icon = (name, color) => h('img', { class: 'icon', src: iconUrl(name, color), alt: '', draggable: false, decoding: 'sync' });
 
 /**
  * @param {string} label
@@ -37,12 +37,12 @@ export const describe = (color, tile) => (tile === null
 export function lantern({ tile = null, color = tile === null ? 0 : colorOf(tile), key, class: extra = '' }) {
   return h('span', {
     class: `lantern ${tile === null ? 'back' : 'front'} ${extra}`, 'data-color': color, 'data-key': key,
-  }, h('img', { src: tile === null ? lanternBack(color) : lanternFront(tile), alt: describe(color, tile), draggable: false }));
+  }, h('img', { src: tile === null ? lanternBack(color) : lanternFront(tile), alt: describe(color, tile), draggable: false, decoding: 'sync' }));
 }
 
 /** @param {number} index @param {string} [extra] @param {import('../art/avatars.js').Mood} [mood] */
 export const avatar = (index, extra = '', mood = 'open') => h('img', {
-  class: `avatar ${extra}`, src: avatarUrl(index, mood), alt: avatarName(index), draggable: false, 'data-face': mood === 'open' ? index : null,
+  class: `avatar ${extra}`, src: avatarUrl(index, mood), alt: avatarName(index), draggable: false, decoding: 'sync', 'data-face': mood === 'open' ? index : null,
 });
 
 /** De vez en cuando alguien pestañea. */
@@ -108,10 +108,11 @@ export function openDialog({ title, class: extra = '', body, actions = [], dismi
   return { close, element: dialog };
 }
 
-/** @param {string} question @param {string} action @param {() => void} onConfirm */
-export function confirmDialog(question, action, onConfirm) {
+/** @param {string} question @param {string} action @param {() => void} onConfirm @param {() => void} [onClose] */
+export function confirmDialog(question, action, onConfirm, onClose) {
   const dialog = openDialog({
     title: question,
+    onClose,
     body: [],
     actions: [
       button(action, () => { dialog.close(); onConfirm(); }, { tone: 'coral', wide: true }),

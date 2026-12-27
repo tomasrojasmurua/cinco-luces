@@ -14,12 +14,12 @@ let particles = [];
 let canvas = null;
 let running = false;
 
-/** El lienzo vive dentro de la ventana abierta, si la hay: nada puede dibujarse por encima de ella. */
+/** Nada puede dibujarse sobre una ventana desde fuera: durante el canto, el lienzo se muda adentro. */
 function attach() {
   canvas ??= createCanvas(1, 1);
   canvas.className = 'fx';
   canvas.setAttribute('aria-hidden', 'true');
-  const host = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body;
+  const host = document.querySelector('.showdown[open]') ?? document.body;
   if (canvas.parentElement !== host) host.append(canvas);
   const width = Math.ceil(innerWidth / SCALE);
   const height = Math.ceil(innerHeight / SCALE);

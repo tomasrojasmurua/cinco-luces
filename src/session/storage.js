@@ -26,5 +26,8 @@ const area = (kind) => ({
   },
 });
 
+/** Una sala abandonada hace más de esto ya no se ofrece para volver. */
+export const ROOM_LIFETIME_MS = 6 * 60 * 60 * 1000;
+
 export const local = area('localStorage');
 export const tab = area('sessionStorage');

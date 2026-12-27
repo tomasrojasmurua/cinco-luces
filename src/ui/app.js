@@ -1,10 +1,10 @@
 /** Navegación y ciclo de vida de las partidas. */
 import { cleanCode, CODE_LENGTH, createCode } from '../net/secret.js';
-import { GuestSession } from '../session/guest.js';
+import { GuestSession, savedSeat } from '../session/guest.js';
 import { HostSession, savedRoom } from '../session/host.js';
 import { asPlayer, clientId, profile } from '../session/profile.js';
 import { savedSolo, SoloSession } from '../session/solo.js';
-import { local, tab } from '../session/storage.js';
+import { tab } from '../session/storage.js';
 import { confirmDialog, toast } from './components.js';
 import { openRules } from './rules.js';
 import { GameScreen } from './screens/game.js';
@@ -13,11 +13,14 @@ import { lobbyScreen } from './screens/lobby.js';
 import { onlineScreen } from './screens/online.js';
 import { soloScreen } from './screens/solo.js';
 import { askIdentity } from './settings.js';
+import { keepAwake } from './wakelock.js';
 import { ENDINGS } from './strings.js';
 
 export class App {
   /** @type {import('../session/session.js').Session|null} */ #session = null;
   /** @type {GameScreen|null} */ #game = null;
+  /** Hay una entrada extra en el historial que absorbe el gesto de volver. */ #guarded = false;
+  #asking = false;
 
   /** @param {HTMLElement} root @param {import('../art/scene.js').Scene} scene */
   constructor(root, scene) {
@@ -31,6 +34,7 @@ export class App {
       const code = this.#invitedCode();
       if (code && code !== /** @type {any} */ (this.#session)?.code) this.#openInvitation(code);
     });
+    addEventListener('popstate', () => this.#catchBack());
     const code = this.#invitedCode();
     if (code) this.#openInvitation(code);
     else this.goHome();
@@ -83,13 +87,15 @@ export class App {
   }
 
   leaveRoom() {
+    if (this.#asking) return;
+    this.#asking = true;
     const isHost = this.#session?.role === 'host';
     confirmDialog(isHost ? '¿Cerrar la sala para todos?' : '¿Dejar la sala?', isHost ? 'Cerrar' : 'Dejar', () => {
       const session = this.#session;
       this.#session = null;
       session?.leave();
       this.goHome();
-    });
+    }, () => { this.#asking = false; });
   }
 
   #invitedCode() {
@@ -102,7 +108,7 @@ export class App {
     this.#endSession();
     const mine = savedRoom();
     if (mine?.code === code) return this.resumeRoom(mine);
-    const seat = /** @type {{ code: string, me: { id: string } }|null} */ (local.get('guest', null));
+    const seat = savedSeat();
     if (seat?.code === code) return this.joinRoom(code, seat.me.id);
     this.#show(homeScreen(this));
     askIdentity(`Entrar a ${code}`, () => this.joinRoom(code), () => this.#setHash(''));
@@ -114,6 +120,8 @@ export class App {
     clientId();
     this.#session = session;
     this.#setHash(`sala=${session.code}`);
+    this.#guardBack();
+    keepAwake(true);
     session.on('ended', (reason) => {
       if (this.#session !== session) return;
       this.#session = null;
@@ -135,6 +143,8 @@ export class App {
   #openGame(session) {
     this.#closeGame();
     this.#session = session;
+    this.#guardBack();
+    keepAwake(true);
     this.#game = new GameScreen(this, session);
     this.#show(this.#game.element);
   }
@@ -148,6 +158,27 @@ export class App {
     this.#closeGame();
     this.#session?.close();
     this.#session = null;
+    this.#guarded = false;
+    keepAwake(false);
+  }
+
+  /** Deslizar desde el borde es «volver» en el teléfono: sin esto, tachar rápido podía sacarte de la partida. */
+  #guardBack() {
+    if (this.#guarded) return;
+    this.#guarded = true;
+    try {
+      history.pushState(null, '', location.href);
+    } catch { /* incrustado */ }
+  }
+
+  #catchBack() {
+    const session = this.#session;
+    if (!session) return;
+    if ('code' in session) this.#setHash(`sala=${session.code}`);
+    this.#guarded = false;
+    this.#guardBack();
+    if (session.role === 'solo') session.setPaused(true);
+    else this.leaveRoom();
   }
 
   /** @param {HTMLElement} screen */

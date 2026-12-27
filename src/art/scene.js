@@ -23,6 +23,21 @@ function skyLantern(color) {
     }).outline(INK).toCanvas();
 }
 
+const CLOUD_HEIGHT = 7;
+
+/** @param {number} half @param {number} a @param {number} b */
+function cloud(half, a, b) {
+  const art = new Pixels(half * 2, CLOUD_HEIGHT + 1);
+  for (let i = 0; i < half * 2; i++) {
+    const u = i / half - 1;
+    const thickness = Math.min(CLOUD_HEIGHT, Math.round((1 - u * u) * 3.4 + Math.sin(i * 0.45 + a) * 0.9 + Math.sin(i * 0.17 + b) * 0.9));
+    if (thickness < 1) continue;
+    const top = CLOUD_HEIGHT - thickness;
+    art.rect(i, top, 1, thickness + 1, '#3b5c66').rect(i, top + 1, 1, Math.max(1, thickness >> 1), '#6b6e72').set(i, top, '#b98f7c');
+  }
+  return art.toCanvas();
+}
+
 export class Scene {
   /** @type {HTMLCanvasElement} */ #canvas;
   /** @type {CanvasRenderingContext2D} */ #ctx;
@@ -34,11 +49,13 @@ export class Scene {
   /** Faroles que la partida ha soltado al cielo. @type {{ x: number, y: number, vy: number, sway: number, sprite: HTMLCanvasElement }[]} */ #released = [];
   /** @type {{ x: number, y: number }[]} */ #chimneys = [];
   /** @type {{ x: number, speed: number, coat: string, phase: number }[]} */ #strollers = [];
-  /** @type {{ x: number, y: number, half: number, speed: number, shape: number[] }[]} */ #clouds = [];
+  /** @type {{ x: number, y: number, half: number, speed: number, sprite: HTMLCanvasElement }[]} */ #clouds = [];
   /** @type {{ x: number, y: number }[]} */ #lamps = [];
   /** Destello de color que tiñe el puerto cuando aparece un farol. */ #flash = { color: '', power: 0 };
   /** Lluvia de 0 a 1. */ #rain = 0;
   #raining = false;
+  #waterVisible = true;
+  /** Copia del cuadro para reflejarlo: leer y escribir el mismo lienzo es lento en Safari. */ #mirror = createCanvas(1, 1);
   #funicular = { x0: 0, y0: 0, x1: 0, y1: 0 };
   #lighthouse = { x: 0, y: 0 };
   #shore = 0;
@@ -48,7 +65,7 @@ export class Scene {
   /** @param {HTMLCanvasElement} canvas */
   constructor(canvas) {
     this.#canvas = canvas;
-    this.#ctx = context(canvas);
+    this.#ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d', { alpha: false }));
     this.#resize();
     addEventListener('resize', () => this.#resize());
     requestAnimationFrame((t) => this.#loop(t));
@@ -66,6 +83,11 @@ export class Scene {
   /** Suelta un enjambre de faroles. @param {number} [count] */
   releaseMany(count = 24) {
     for (let i = 0; i < count; i++) setTimeout(() => this.release(i % LANTERNS.length), i * 130);
+  }
+
+  /** En el teléfono, el muelle tapa el agua durante la partida: no vale la pena dibujarla. @param {boolean} visible */
+  showWater(visible) {
+    this.#waterVisible = visible || innerWidth > 480;
   }
 
   /** @param {'calm'|'rain'} weather */
@@ -119,10 +141,10 @@ export class Scene {
       for (let x = 0; x < width; x++) dot(x, y, dithered(SKY, (y / (shore * 0.93)) ** 1.25, x, y));
     }
     this.#paintMoon(dot, width * 0.8, height * 0.075);
-    this.#clouds = Array.from({ length: 8 }, () => ({
-      x: rng() * width, y: Math.round(shore * (0.3 + rng() * 0.36)), half: 12 + Math.floor(rng() * 26), speed: 0.35 + rng() * 0.9,
-      shape: Array.from({ length: 5 }, () => rng() * 6),
-    }));
+    this.#clouds = Array.from({ length: 8 }, () => {
+      const half = 12 + Math.floor(rng() * 26);
+      return { x: rng() * width, y: Math.round(shore * (0.3 + rng() * 0.36)), half, speed: 0.35 + rng() * 0.9, sprite: cloud(half, rng() * 6, rng() * 6) };
+    });
     this.#paintMountains(dot, width, shore, rng);
     this.#stars = Array.from({ length: Math.round(width / 3) }, () => ({
       x: Math.floor(rng() * width), y: Math.floor(rng() ** 1.4 * shore * 0.55), phase: rng() * 9,
@@ -220,7 +242,7 @@ export class Scene {
       const cx = x + 2 + Math.floor(rng() * (w - 5));
       dot(cx, top - 6, shade, 2, 5);
       dot(cx, top - 6, light, 2, 1);
-      if (rng() > 0.45) this.#chimneys.push({ x: cx + 1, y: top - 7 });
+      if (rng() > 0.45 && this.#chimneys.length < 10) this.#chimneys.push({ x: cx + 1, y: top - 7 });
     } else if (rng() > 0.86) this.#paintCat(dot, x + 2 + Math.floor(rng() * (w - 6)), top - 3);
     for (let wy = top + 2; wy < base - 4; wy += 5) {
       for (let wx = x + 2; wx < x + w - 4; wx += 4) {
@@ -368,30 +390,23 @@ export class Scene {
     }
     this.#drawReleased(t);
     this.#drawSparks();
-    this.#drawWater(t, width, height);
-    this.#drawFish(t, width, height);
-    this.#drawBoat(width * 0.5 + Math.sin(t * 0.15) * 5, this.#shore + 9 + Math.sin(t * 1.3) * 0.9, '#d8574a');
-    this.#drawBoat(width * 0.16 + Math.sin(t * 0.11 + 2) * 4, this.#shore + 17 + Math.sin(t * 1.1 + 1) * 0.9, '#3f8fb0');
+    if (this.#waterVisible) this.#drawSea(t, width, height);
     this.#drawFlash(width, height);
     this.#drawRain(t, width, height);
   }
 
+  /** @param {number} t @param {number} width @param {number} height */
+  #drawSea(t, width, height) {
+    this.#drawWater(t, width, height);
+    this.#drawFish(t, width, height);
+    this.#drawBoat(width * 0.5 + Math.sin(t * 0.15) * 5, this.#shore + 9 + Math.sin(t * 1.3) * 0.9, '#d8574a');
+    this.#drawBoat(width * 0.16 + Math.sin(t * 0.11 + 2) * 4, this.#shore + 17 + Math.sin(t * 1.1 + 1) * 0.9, '#3f8fb0');
+  }
+
   /** Nubes teñidas por el último sol, que derivan muy lento. @param {number} t @param {number} width */
   #drawClouds(t, width) {
-    const ctx = this.#ctx;
-    for (const { x, y, half, speed, shape } of this.#clouds) {
-      const left = Math.round(((x + t * speed) % (width + half * 2)) - half * 2);
-      for (let i = 0; i < half * 2; i++) {
-        const u = i / half - 1;
-        const thickness = Math.round((1 - u * u) * 3.4 + Math.sin(i * 0.45 + shape[0]) * 0.9 + Math.sin(i * 0.17 + shape[1]) * 0.9);
-        if (thickness < 1) continue;
-        ctx.fillStyle = '#b98f7c';
-        ctx.fillRect(left + i, y - thickness, 1, 1);
-        ctx.fillStyle = '#6b6e72';
-        ctx.fillRect(left + i, y - thickness + 1, 1, Math.max(1, thickness >> 1));
-        ctx.fillStyle = '#3b5c66';
-        ctx.fillRect(left + i, y - (thickness >> 1), 1, (thickness >> 1) + 1);
-      }
+    for (const { x, y, half, speed, sprite } of this.#clouds) {
+      this.#ctx.drawImage(sprite, Math.round(((x + t * speed) % (width + half * 2)) - half * 2), y - CLOUD_HEIGHT);
     }
   }
 
@@ -594,12 +609,17 @@ export class Scene {
     const ctx = this.#ctx;
     const shore = this.#shore;
     const depth = height - shore;
+    if (this.#mirror.width !== width || this.#mirror.height !== shore) {
+      this.#mirror.width = width;
+      this.#mirror.height = shore;
+    }
+    context(this.#mirror).drawImage(this.#canvas, 0, 0);
     for (let row = 1; row < depth; row++) {
       const source = shore - 2 - Math.floor(row * 1.35);
       if (source < 0) break;
       const wobble = Math.round(Math.sin(row * 0.7 + t * 2.2) * (0.7 + row / 26));
       ctx.globalAlpha = Math.max(0, 0.5 * (1 - row / (depth * 0.95)));
-      ctx.drawImage(this.#canvas, 0, source, width, 1, wobble, shore + row, width, 1);
+      ctx.drawImage(this.#mirror, 0, source, width, 1, wobble, shore + row, width, 1);
     }
     ctx.globalAlpha = 1;
     ctx.fillStyle = '#8fc7c0';

@@ -1,6 +1,6 @@
 /** Libreta: los 60 números. Solo la persona los tacha, tocando o arrastrando: el juego nunca marca por ella. */
 import { play, vibrate } from '../audio/audio.js';
-import { COLOR_COUNT, sparksOf, tilesOfColor } from '../core/tiles.js';
+import { COLOR_COUNT, colorOf, sparksOf, tilesOfColor } from '../core/tiles.js';
 import { emblem } from '../art/lantern.js';
 import { local } from '../session/storage.js';
 import { h } from './dom.js';
@@ -52,8 +52,8 @@ export class Notes {
       this.#gameId = view.id;
       const saved = local.get('notes', { id: '', tiles: /** @type {number[]} */ ([]) });
       this.#crossed = new Set(saved.id === view.id ? saved.tiles : []);
+      this.#render();
     }
-    this.#render();
   }
 
   get isEmpty() {
@@ -98,13 +98,16 @@ export class Notes {
 
   /** @param {number} tile @param {boolean} crossed */
   #mark(tile, crossed) {
+    const color = colorOf(tile);
+    const before = this.solved(color);
     if (crossed) this.#crossed.add(tile);
     else this.#crossed.delete(tile);
     play('mark', crossed ? 0 : 5);
     vibrate(6);
     this.#save();
-    this.#render();
-    this.#onChange();
+    this.#paint(tile);
+    this.#count(color);
+    if (this.solved(color) !== before) this.#onChange();
   }
 
   #save() {
@@ -112,17 +115,25 @@ export class Notes {
   }
 
   #render() {
-    this.#counts.forEach((count, color) => {
-      const left = tilesOfColor(color).filter((tile) => !this.isCrossed(tile)).length;
-      count.textContent = String(left);
-      count.classList.toggle('few', left <= 3);
-      count.setAttribute('aria-label', `quedan ${left}`);
-    });
-    for (const [tile, cell] of this.#cells) {
-      const crossed = this.isCrossed(tile);
-      cell.classList.toggle('crossed', crossed);
-      cell.setAttribute('aria-label', `${tile}${crossed ? ', tachado' : ''}`);
-      cell.setAttribute('aria-pressed', String(crossed));
-    }
+    for (const tile of this.#cells.keys()) this.#paint(tile);
+    this.#counts.forEach((_, color) => this.#count(color));
+  }
+
+  /** @param {number} tile */
+  #paint(tile) {
+    const cell = this.#cells.get(tile);
+    const crossed = this.isCrossed(tile);
+    cell?.classList.toggle('crossed', crossed);
+    cell?.setAttribute('aria-label', `${tile}${crossed ? ', tachado' : ''}`);
+    cell?.setAttribute('aria-pressed', String(crossed));
+  }
+
+  /** @param {number} color */
+  #count(color) {
+    const left = tilesOfColor(color).filter((tile) => !this.isCrossed(tile)).length;
+    const label = this.#counts[color];
+    label.textContent = String(left);
+    label.classList.toggle('few', left <= 3);
+    label.setAttribute('aria-label', `quedan ${left}`);
   }
 }

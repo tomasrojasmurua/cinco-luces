@@ -3,14 +3,14 @@
  * @typedef {import('../core/types.js').GameEvent} GameEvent
  * @typedef {import('../core/types.js').Player} Player
  * @typedef {import('./table.js').SavedTable} SavedTable
- * @typedef {{ code: string, players: Player[], table: SavedTable|null, seq: number }} SavedRoom
+ * @typedef {{ code: string, players: Player[], table: SavedTable|null, seq: number, at?: number }} SavedRoom
  */
 import { MAX_PLAYERS, MIN_PLAYERS } from '../core/tiles.js';
 import { AVATAR_COUNT } from '../art/avatars.js';
 import { Channel } from '../net/channel.js';
 import { cleanText } from './profile.js';
 import { Session } from './session.js';
-import { local } from './storage.js';
+import { local, ROOM_LIFETIME_MS } from './storage.js';
 import { Table } from './table.js';
 
 const SAVE_KEY = 'host';
@@ -20,7 +20,8 @@ const OFFLINE_MS = 11000;
 /** Sala guardada, si sigue siendo válida para las reglas actuales. */
 export function savedRoom() {
   const saved = /** @type {SavedRoom|null} */ (local.get(SAVE_KEY, null));
-  return saved && saved.players.length <= MAX_PLAYERS ? saved : null;
+  const fresh = saved && Date.now() - (saved.at ?? 0) < ROOM_LIFETIME_MS;
+  return saved && fresh && saved.players.length <= MAX_PLAYERS ? saved : null;
 }
 
 /** Nadie repite personaje en la mesa. @param {Player[]} seated @param {number} wanted */
@@ -84,14 +85,18 @@ export class HostSession extends Session {
     this.#table?.close();
     // Quienes se fueron liberan su lugar antes de repartir de nuevo.
     this.players = this.players.filter((p) => p.kind === 'bot' || p.online);
-    if (!this.canStart) {
-      this.#table = null;
-      this.snapshot = null;
-      this.#seq += 1;
-      this.#broadcastLobby();
-      return;
-    }
-    this.#deal();
+    if (this.canStart) this.#deal();
+    else this.openLobby();
+  }
+
+  /** Vuelve a la sala de espera, para sumar o cambiar gente entre partidas. */
+  openLobby() {
+    this.#table?.close();
+    this.#table = null;
+    this.snapshot = null;
+    this.#seq += 1;
+    this.players = this.players.map((p) => ({ ...p, autopilot: false }));
+    this.#broadcastLobby();
   }
 
   /** @param {Player} bot */
@@ -261,6 +266,6 @@ export class HostSession extends Session {
   }
 
   #persist() {
-    local.set(SAVE_KEY, { code: this.code, players: this.players, table: this.#table?.save() ?? null, seq: this.#seq });
+    local.set(SAVE_KEY, { code: this.code, players: this.players, table: this.#table?.save() ?? null, seq: this.#seq, at: Date.now() });
   }
 }

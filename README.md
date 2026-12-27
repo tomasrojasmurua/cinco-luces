@@ -30,7 +30,8 @@ Quien crea la sala tiene la partida en su teléfono, valida las jugadas y envía
 
 - Si alguien recarga o cambia de aplicación, recupera su lugar.
 - Si alguien no vuelve, quien creó la sala puede dejar que la IA juegue sus turnos.
-- Quien creó la sala debe mantener el juego abierto mientras dure la partida.
+- Quien creó la sala debe mantener el juego abierto. La pantalla no se apaga sola durante la partida, si el teléfono lo permite.
+- Entre partidas, «Sala» vuelve a la sala de espera para sumar o cambiar gente.
 - Los servidores son de cortesía, sin garantía de servicio. Se cambian en `RELAYS`, en `src/net/channel.js`.
 
 ## Desarrollo
