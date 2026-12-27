@@ -1,4 +1,5 @@
 /** Identidad y preferencias de quien juega en este dispositivo. */
+import { MAX_PLAYERS } from '../core/tiles.js';
 import { local, tab } from './storage.js';
 
 export const NAME_LENGTH = 10;
@@ -24,6 +25,8 @@ const DEFAULTS = {
 
 /** @type {Profile} */
 export const profile = { ...DEFAULTS, ...local.get('profile', {}) };
+
+profile.soloRivals = Math.min(profile.soloRivals, MAX_PLAYERS - 1);
 
 /** @param {Partial<Profile>} changes */
 export function updateProfile(changes) {

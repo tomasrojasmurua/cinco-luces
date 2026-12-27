@@ -17,7 +17,11 @@ const SAVE_KEY = 'host';
 const HEARTBEAT_MS = 3000;
 const OFFLINE_MS = 11000;
 
-export const savedRoom = () => /** @type {SavedRoom|null} */ (local.get(SAVE_KEY, null));
+/** Sala guardada, si sigue siendo válida para las reglas actuales. */
+export function savedRoom() {
+  const saved = /** @type {SavedRoom|null} */ (local.get(SAVE_KEY, null));
+  return saved && saved.players.length <= MAX_PLAYERS ? saved : null;
+}
 
 /** Nadie repite personaje en la mesa. @param {Player[]} seated @param {number} wanted */
 function freeAvatar(seated, wanted) {

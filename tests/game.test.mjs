@@ -15,7 +15,7 @@ test('60 faroles: 12 por color y 4 de cada cantidad de chispas por color', () =>
 });
 
 test('la preparación reparte un farol de cada color y no pierde ninguno', () => {
-  for (const players of [2, 3, 4, 5, 6]) {
+  for (const players of [2, 3, 4]) {
     const g = createGame(players, 7);
     for (const rack of g.racks) {
       assert.equal(new Set(rack.tiles.map(colorOf)).size, 5);
@@ -24,6 +24,10 @@ test('la preparación reparte un farol de cada color y no pierde ninguno', () =>
     assert.equal(new Set(g.pool.map(colorOf)).size, 5);
     assert.equal(new Set([...g.racks.flatMap((r) => r.tiles), ...g.pool, ...g.supply.flat()]).size, 60);
   }
+});
+
+test('se juega de 2 a 4', () => {
+  for (const players of [1, 5]) assert.throws(() => createGame(players, 1), code('player-count'));
 });
 
 test('un turno es destapar y luego preguntar', () => {

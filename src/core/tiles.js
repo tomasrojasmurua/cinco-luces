@@ -5,8 +5,7 @@ export const COLOR_COUNT = 5;
 export const HAND_SIZE = 5;
 export const NOTCH_COUNT = HAND_SIZE + 1;
 export const MIN_PLAYERS = 2;
-/** Con más de seis casi no quedan pistas: la partida acaba antes de que todos jueguen un turno. */
-export const MAX_PLAYERS = 6;
+export const MAX_PLAYERS = 4;
 
 /** Los colores se reparten en ciclo: 1 coral, 2 ámbar, 3 jade, 4 cielo, 5 lila, 6 coral… */
 export const COLOR_IDS = /** @type {const} */ (['coral', 'ambar', 'jade', 'cielo', 'lila']);

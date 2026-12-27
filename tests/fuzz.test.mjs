@@ -24,7 +24,7 @@ test('miles de jugadas al azar, válidas y absurdas, nunca rompen la partida', (
   for (let seed = 1; seed <= 400; seed++) {
     const rng = createRng(seed);
     const pick = (list) => list[Math.floor(rng() * list.length)];
-    let state = createGame(2 + (seed % 5), seed);
+    let state = createGame(2 + (seed % 3), seed);
     while (state.phase !== 'over' && state.phase !== 'final') {
       for (const junk of JUNK) {
         assert.throws(() => applyAction(state, pick([state.turn, 0]), junk), RuleError, JSON.stringify(junk));

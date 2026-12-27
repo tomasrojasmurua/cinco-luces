@@ -3,6 +3,7 @@
  * @typedef {import('../core/types.js').GameEvent} GameEvent
  * @typedef {import('./table.js').SavedTable} SavedTable
  */
+import { MAX_PLAYERS } from '../core/tiles.js';
 import { Session } from './session.js';
 import { Table } from './table.js';
 import { local } from './storage.js';
@@ -10,7 +11,11 @@ import { local } from './storage.js';
 const SAVE_KEY = 'solo';
 const ME = 0;
 
-export const savedSolo = () => /** @type {SavedTable|null} */ (local.get(SAVE_KEY, null));
+/** Partida guardada, si sigue siendo válida para las reglas actuales. */
+export function savedSolo() {
+  const saved = /** @type {SavedTable|null} */ (local.get(SAVE_KEY, null));
+  return saved && saved.players.length <= MAX_PLAYERS ? saved : null;
+}
 
 /** Partida contra la IA en este dispositivo. Se guarda sola tras cada jugada. */
 export class SoloSession extends Session {
