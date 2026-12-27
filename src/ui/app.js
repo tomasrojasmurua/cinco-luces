@@ -177,7 +177,8 @@ export class App {
     if ('code' in session) this.#setHash(`sala=${session.code}`);
     this.#guarded = false;
     this.#guardBack();
-    if (session.role === 'solo') session.setPaused(true);
+    if (session.role === 'solo' && session.snapshot?.view.phase === 'over') this.goHome();
+    else if (session.role === 'solo') session.setPaused(true);
     else this.leaveRoom();
   }
 

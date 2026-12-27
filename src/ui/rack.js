@@ -9,7 +9,8 @@ import { h } from './dom.js';
  */
 export function rackElement(rack, { onPick, pencil } = {}) {
   /** @param {number} notch */
-  const notch = (notch) => h('div', { class: 'notch', 'data-notch': notch }, h('i', { class: 'peg' }),
+  const notch = (notch) => h('div', { class: 'notch', 'data-notch': notch },
+    notch > 0 && notch < HAND_SIZE && h('b', { class: 'less', 'aria-hidden': 'true' }, '‹'),
     h('div', { class: 'stack' }, rack.sorted[notch].map((tile) => lantern({ tile, key: `t${tile}`, class: 'mini' }))));
 
   /** @param {number} index */
@@ -24,7 +25,7 @@ export function rackElement(rack, { onPick, pencil } = {}) {
         h('div', { class: `comparison ${match ? 'same' : 'different'}` }, lantern({ tile: other, key: `t${other}`, class: 'mini' }), h('b', { 'aria-label': match ? 'iguales' : 'distintas' }, match ? '=' : '≠')))));
   };
 
-  return h('div', { class: 'rack' }, h('div', { class: 'plank', 'aria-hidden': 'true' }, h('span', null, '-'), h('span', null, '+')),
+  return h('div', { class: 'rack' }, h('div', { class: 'plank', 'aria-hidden': 'true' }, h('span', null, 'menor'), h('i', { class: 'flow' }), h('span', null, 'mayor')),
     Array.from({ length: HAND_SIZE }, (_, i) => [notch(i), slot(i)]).flat(), notch(HAND_SIZE));
 }
 

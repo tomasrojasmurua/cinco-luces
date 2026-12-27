@@ -37,6 +37,8 @@ export class GameScreen {
   /** @type {Closable|null} */ #pauseDialog = null;
   /** @type {Closable|null} */ #callSheet = null;
   /** @type {Closable|null} */ #results = null;
+  /** Ya se celebró y se contó el final de esta partida. */ #settled = false;
+  /** Se escondió el resultado para mirar la mesa. */ #reviewing = false;
   /** Contra la IA, dejar la app no regala turnos. */
   #pauseWhenHidden = () => { if (document.hidden && this.#session.role === 'solo') this.#session.setPaused(true); };
   #lastEmote = -EMOTE_PAUSE_MS;
@@ -60,6 +62,8 @@ export class GameScreen {
     this.#shown = /** @type {Snapshot} */ (session.snapshot);
     this.#notes = new Notes({ onChange: () => this.#renderRack() });
     this.#callButton = button('¡Cinco luces!', () => this.#openCall(), { tone: 'coral', wide: true });
+    const resultButton = button('Ver resultado', () => this.#setReviewing(false, true), { tone: 'gold', wide: true, icon: 'crown' });
+    resultButton.classList.add('result-button');
 
     this.element = h('section', { class: 'game' },
       h('header', { class: 'topbar' },
@@ -71,7 +75,7 @@ export class GameScreen {
       this.#link, this.#rivals,
       h('div', { class: 'table' }, this.#supply, this.#prompt, this.#pool),
       h('div', { class: 'deck' }, this.#rack, this.#notes.element,
-        h('footer', { class: 'dock' }, this.#callButton,
+        h('footer', { class: 'dock' }, this.#callButton, resultButton,
           iconButton('eraser', 'Borrar mis marcas', () => this.#confirmErase()))));
 
     session.on('game', (update) => {
@@ -139,6 +143,8 @@ export class GameScreen {
       this.#results?.close();
       this.#callSheet?.close();
       this.#selected = null;
+      this.#settled = false;
+      this.#setReviewing(false);
       this.#app.scene.setWeather('calm');
     }
     const call = events.find((event) => event.type === 'call');
@@ -159,7 +165,7 @@ export class GameScreen {
     if (this.#disposed) return;
     if (this.#myTurn && !wasMyTurn && !this.#shown.pausedBy) this.#announceTurn();
     if (clue && !hurried) await wait(BEAT_MS);
-    if (events.some((event) => event.type === 'over') || (this.#view.phase === 'over' && !this.#results)) this.#showResults();
+    if (this.#view.phase === 'over' && !this.#reviewing) this.#showResults();
   }
 
   /** @param {Extract<GameEvent, { type: 'reveal'|'sort'|'compare' }>} event @param {Map<string, DOMRect>} before */
@@ -219,6 +225,7 @@ export class GameScreen {
     this.#renderRivals();
     this.#renderTable();
     this.#notes.update(this.#view);
+    this.#notes.reveal(this.#view.phase === 'over' ? this.#myRack.slots.map(({ tile }) => tile) : []);
     this.#renderRack();
     this.#renderPrompt();
     this.#renderTurn();
@@ -228,12 +235,13 @@ export class GameScreen {
 
   #renderTurn() {
     const { players } = this.#shown;
-    const player = players[this.#view.turn];
+    const { winner } = this.#view;
+    const player = players[winner ?? this.#view.turn];
     const bubble = this.#turn.querySelector('.bubble');
     this.#turn.classList.toggle('mine', this.#myTurn);
     const step = this.#view.phase === 'reveal' ? 0 : 1;
     this.#turn.replaceChildren(avatar(player.avatar, 'small'),
-      h('span', { class: 'turn-text' }, h('b', null, this.#myTurn ? 'Tu turno' : player.name), h('small', null, this.#hint())),
+      h('span', { class: 'turn-text' }, h('b', null, winner === this.#view.me ? '¡Ganaste!' : winner !== null ? `Ganó ${player.name}` : this.#myTurn ? 'Tu turno' : player.name), h('small', null, this.#hint())),
       h('span', { class: 'steps', 'aria-hidden': 'true' }, [0, 1].map((i) => h('i', { class: i === step ? 'now' : i < step ? 'done' : '' }))));
     if (bubble) this.#turn.append(bubble);
   }
@@ -313,7 +321,7 @@ export class GameScreen {
   /** Qué está pasando, en pocas palabras. */
   #hint() {
     const { phase } = this.#view;
-    if (phase === 'over') return 'Fin';
+    if (phase === 'over') return 'Así quedó la mesa';
     if (this.#myRack.status === 'out') return 'Estás fuera';
     if (phase === 'final') return this.#myTurn ? 'Sin pistas: ¡canta!' : 'Sin pistas: canta';
     if (!this.#myTurn) return phase === 'reveal' ? this.#lastClueText() ?? 'Destapando…' : `Destapó ${this.#newest ?? ''}`;
@@ -415,14 +423,18 @@ export class GameScreen {
     });
   }
 
-  #showResults() {
-    if (this.#results || this.#disposed) return;
-    const { view, players } = this.#shown;
-    const winner = /** @type {number} */ (view.winner);
-    const won = winner === view.me;
-    this.#callSheet?.close();
-    this.element.classList.add('ended');
-    this.#app.scene.showWater(true);
+  /** Alterna entre el resultado y la mesa tal como terminó. @param {boolean} reviewing @param {boolean} [andShow] */
+  #setReviewing(reviewing, andShow = false) {
+    this.#reviewing = reviewing;
+    this.element.classList.toggle('review', reviewing);
+    if (reviewing) this.#results?.close();
+    else if (andShow) this.#showResults();
+  }
+
+  /** Celebración, clima y estadísticas: una sola vez por partida. @param {boolean} won */
+  #settle(won) {
+    if (this.#settled) return;
+    this.#settled = true;
     if (won) {
       this.#app.scene.celebrate(10);
       this.#app.scene.releaseMany(26);
@@ -431,6 +443,17 @@ export class GameScreen {
       this.#app.scene.setWeather('rain');
     }
     if (this.#session.role === 'solo') updateProfile({ games: profile.games + 1, wins: profile.wins + Number(won) });
+  }
+
+  #showResults() {
+    if (this.#results || this.#disposed) return;
+    const { view, players } = this.#shown;
+    const winner = /** @type {number} */ (view.winner);
+    const won = winner === view.me;
+    this.#callSheet?.close();
+    this.element.classList.add('ended');
+    this.#app.scene.showWater(true);
+    this.#settle(won);
 
     const role = this.#session.role;
     const order = [winner, ...players.keys()].filter((seat, i, all) => all.indexOf(seat) === i);
@@ -445,11 +468,13 @@ export class GameScreen {
         role === 'guest' && h('p', { class: 'hint' }, `${players[0].name} puede dar la revancha`),
       ],
       actions: [
-        role !== 'guest' && button('Revancha', () => this.#session.rematch(), { tone: 'gold', wide: true, icon: 'play' }),
+        h('div', { class: 'row' },
+          role !== 'guest' && button('Revancha', () => this.#session.rematch(), { tone: 'gold', icon: 'play' }),
+          button('Ver mesa', () => this.#setReviewing(true), { tone: role === 'guest' ? 'gold' : 'teal', icon: 'eye' })),
         h('div', { class: 'row' },
           role === 'host' && button('Sala', () => /** @type {import('../../session/host.js').HostSession} */ (this.#session).openLobby(), { icon: 'people' }),
           button(role === 'solo' ? 'Inicio' : 'Salir', () => (role === 'solo' ? this.#app.goHome() : this.#app.leaveRoom()), { icon: 'back' })),
-      ].filter((action) => action !== false),
+      ],
       onClose: () => {
         this.#results = null;
         this.element.classList.remove('ended');

@@ -56,6 +56,11 @@ export class Notes {
     }
   }
 
+  /** Al terminar, señala los cinco números que eran tuyos. @param {(number|null)[]} tiles */
+  reveal(tiles) {
+    for (const [tile, cell] of this.#cells) cell.classList.toggle('truth', tiles.includes(tile));
+  }
+
   get isEmpty() {
     return this.#crossed.size === 0;
   }
