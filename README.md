@@ -1,6 +1,6 @@
 # Cinco Luces
 
-Juego de deducción en pixel art para 2 a 4 personas, pensado para celulares. Se juega online con un código de sala o contra la IA.
+Juego de deducción en pixel art para 2 a 6 personas, pensado para celulares. Se juega online con un código de sala o contra la IA.
 
 Todos ven los números de tus cinco faroles menos tú. Pregunta, descarta y canta «¡Cinco luces!» antes que el resto.
 

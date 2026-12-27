@@ -6,6 +6,7 @@
  * @typedef {{ code: string, players: Player[], table: SavedTable|null, seq: number }} SavedRoom
  */
 import { MAX_PLAYERS, MIN_PLAYERS } from '../core/tiles.js';
+import { AVATAR_COUNT } from '../art/avatars.js';
 import { Channel } from '../net/channel.js';
 import { cleanText } from './profile.js';
 import { Session } from './session.js';
@@ -17,6 +18,12 @@ const HEARTBEAT_MS = 3000;
 const OFFLINE_MS = 11000;
 
 export const savedRoom = () => /** @type {SavedRoom|null} */ (local.get(SAVE_KEY, null));
+
+/** Nadie repite personaje en la mesa. @param {Player[]} seated @param {number} wanted */
+function freeAvatar(seated, wanted) {
+  const options = [wanted, ...Array.from({ length: AVATAR_COUNT }, (_, i) => i)];
+  return options.find((avatar) => !seated.some((p) => p.avatar % AVATAR_COUNT === avatar % AVATAR_COUNT)) ?? wanted;
+}
 
 /** Aloja la sala: tiene la mesa, valida cada jugada y envía a cada persona solo lo que puede ver. */
 export class HostSession extends Session {
@@ -163,11 +170,12 @@ export class HostSession extends Session {
       if (this.#table) return void this.#channel.send('end', 'started', id);
       if (this.players.length >= MAX_PLAYERS) return void this.#channel.send('end', 'full', id);
       this.players = [...this.players, {
-        id, kind: 'human', online: true, name: cleanText(data?.name), avatar: Number(data?.avatar) || 0,
+        id, kind: 'human', online: true, name: cleanText(data?.name), avatar: freeAvatar(this.players, Number(data?.avatar) || 0),
       }];
     } else {
       if (!this.#table) {
-        const changes = { name: cleanText(data?.name), avatar: Number(data?.avatar) || 0 };
+        const others = this.players.filter((p) => p.id !== id);
+        const changes = { name: cleanText(data?.name), avatar: freeAvatar(others, Number(data?.avatar) || 0) };
         this.players = this.players.map((p, i) => (i === seat ? { ...p, ...changes } : p));
       }
       this.#setPresence(seat, true);

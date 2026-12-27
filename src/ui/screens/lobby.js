@@ -33,22 +33,21 @@ export function lobbyScreen(app, session) {
   const status = h('p', { class: 'status', role: 'status' }, 'Conectando…');
   const start = button('Empezar', () => host?.start(), { tone: 'gold', wide: true, icon: 'play' });
 
-  /** @param {import('../../core/types.js').Player|undefined} player @param {number} i */
-  const seatRow = (player, i) => {
-    if (!player) {
-      return h('li', { class: 'seat empty' }, h('span', { class: 'avatar' }), h('span', { class: 'seat-name' }, 'Libre'),
-        host && button('IA', () => host.addBot(createBot(host.players, profile.soloLevel)), { icon: 'plus' }));
-    }
-    return h('li', { class: `seat${player.online ? '' : ' offline'}` }, avatar(player.avatar),
+  /** @param {number} free */
+  const freeRow = (free) => h('li', { class: 'seat empty' }, h('span', { class: 'avatar' }),
+    h('span', { class: 'seat-name' }, free === 1 ? '1 lugar libre' : `${free} lugares libres`),
+    host && button('IA', () => host.addBot(createBot(host.players, profile.soloLevel)), { icon: 'plus' }));
+
+  /** @param {import('../../core/types.js').Player} player @param {number} i */
+  const seatRow = (player, i) => h('li', { class: `seat${player.online ? '' : ' offline'}` }, avatar(player.avatar),
       h('span', { class: 'seat-name' }, player.name),
       i === 0 && icon('crown', '#ffcf5c'),
       !player.online && icon('offline', '#ff9d80'),
       host && i > 0 && iconButton('close', `Quitar a ${player.name}`, () => host.remove(player.id)));
-  };
 
   /** @param {import('../../core/types.js').Player[]} players */
   const render = (players) => {
-    seats.replaceChildren(...Array.from({ length: MAX_PLAYERS }, (_, i) => seatRow(players[i], i)));
+    seats.replaceChildren(...players.map(seatRow), ...(players.length < MAX_PLAYERS ? [freeRow(MAX_PLAYERS - players.length)] : []));
     start.disabled = players.length < 2;
     if (host) status.textContent = players.length < 2 ? 'Invita a alguien para empezar' : '¡Listos!';
     else if (players.length) status.textContent = `${players[0].name} empieza la partida`;

@@ -24,7 +24,7 @@ test('miles de jugadas al azar, válidas y absurdas, nunca rompen la partida', (
   for (let seed = 1; seed <= 400; seed++) {
     const rng = createRng(seed);
     const pick = (list) => list[Math.floor(rng() * list.length)];
-    let state = createGame(2 + (seed % 3), seed);
+    let state = createGame(2 + (seed % 5), seed);
     while (state.phase !== 'over' && state.phase !== 'final') {
       for (const junk of JUNK) {
         assert.throws(() => applyAction(state, pick([state.turn, 0]), junk), RuleError, JSON.stringify(junk));
@@ -41,6 +41,13 @@ test('miles de jugadas al azar, válidas y absurdas, nunca rompen la partida', (
       });
     }
     ends[state.phase] += 1;
+    // Sin pistas se canta por turnos: siempre termina, aunque todos fallen.
+    while (state.phase === 'final') {
+      const before = state.turn;
+      state = applyAction(state, state.turn, { type: 'call', numbers: [1, 2, 3, 4, 5] }).state;
+      assert.ok(state.phase === 'over' || state.turn !== before);
+      check(state);
+    }
   }
   assert.ok(ends.final > 0 && ends.over > 0, JSON.stringify(ends));
 });

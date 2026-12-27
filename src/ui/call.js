@@ -45,7 +45,7 @@ export function openCallSheet(view, notes, onCall) {
   const render = () => {
     boxes.replaceChildren(...slots.map(({ color }, i) => h('button', {
       type: 'button', class: `call-box${i === active ? ' active' : ''}`, 'aria-label': `Posición ${i + 1}: ${describe(color, chosen[i])}`,
-      onclick: () => { active = i; play('tap'); render(); },
+      onclick: () => { active = i; lastPick = -DOUBLE_TAP_MS; play('tap'); render(); },
     }, lantern({ tile: chosen[i], color }))));
     options.replaceChildren(...tilesOfColor(slots[active].color).map((tile) => h('button', {
       type: 'button', class: `call-option${notes.isCrossed(tile) ? ' crossed' : ''}${chosen[active] === tile ? ' chosen' : ''}`,

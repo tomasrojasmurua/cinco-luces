@@ -103,8 +103,12 @@ export class Table {
   #considerMove() {
     const { phase, turn } = this.state;
     const player = this.players[turn];
-    if (phase !== 'reveal' && phase !== 'clue') return;
     if (player.kind !== 'bot' && !player.autopilot) return;
+    if (phase === 'final' && player.autopilot) {
+      const call = chooseCall(viewFor(this.state, turn), 1, Math.random);
+      if (call) this.act(turn, call);
+    }
+    if (phase !== 'reveal' && phase !== 'clue') return;
     this.#thinking += TICK_MS;
     if (this.#thinking >= THINKING_MS[phase]) {
       this.act(turn, chooseMove(viewFor(this.state, turn), player.level ?? 1, Math.random));

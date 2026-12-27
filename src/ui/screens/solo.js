@@ -1,4 +1,5 @@
 import { AVATAR_COUNT, avatarName } from '../../art/avatars.js';
+import { MAX_PLAYERS } from '../../core/tiles.js';
 import { asPlayer, profile, updateProfile } from '../../session/profile.js';
 import { button, choice, header } from '../components.js';
 import { h } from '../dom.js';
@@ -27,7 +28,7 @@ export function soloScreen(app) {
     header('Contra la IA', () => app.goHome()),
     h('div', { class: 'panel' },
       h('span', { class: 'label' }, 'Tu personaje'), avatarPicker(),
-      choice('Rivales', [1, 2, 3].map((value) => ({ value, label: String(value) })), profile.soloRivals, (soloRivals) => updateProfile({ soloRivals })),
+      choice('Rivales', Array.from({ length: MAX_PLAYERS - 1 }, (_, i) => i + 1).map((value) => ({ value, label: String(value) })), profile.soloRivals, (soloRivals) => updateProfile({ soloRivals })),
       choice('Dificultad', LEVEL_NAMES.map((label, value) => ({ value: /** @type {import('../../core/types.js').BotLevel} */ (value), label })), profile.soloLevel, (soloLevel) => updateProfile({ soloLevel }))),
     button('Jugar', start, { tone: 'gold', wide: true, icon: 'play' }));
 }

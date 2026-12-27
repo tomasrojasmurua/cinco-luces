@@ -141,7 +141,7 @@ function resolveCall(state, seat, numbers, events) {
   rack.status = 'out';
   const remaining = state.racks.flatMap((r, i) => (r.status === 'playing' ? [i] : []));
   if (remaining.length === 1) finish(state, remaining[0], events);
-  else if (state.turn === seat && state.phase !== 'final') passTurn(state, events);
+  else if (state.turn === seat) passTurn(state, events);
 }
 
 /** @param {GameState} state @param {number} winner @param {GameEvent[]} events */
@@ -161,7 +161,7 @@ function passTurn(state, events) {
   events.push({ type: 'turn', seat: state.turn });
 }
 
-/** Sin reserva se sigue preguntando con lo que quede a la vista; sin nada, solo resta cantar. @param {GameState} state @returns {import('./types.js').Phase} */
+/** Sin reserva se sigue preguntando con lo que quede a la vista; sin nada, se canta por turnos. @param {GameState} state @returns {import('./types.js').Phase} */
 function nextPhase(state) {
   if (state.supply.some((stack) => stack.length > 0)) return 'reveal';
   return state.pool.length > 0 ? 'clue' : 'final';

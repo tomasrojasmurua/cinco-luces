@@ -277,7 +277,7 @@ export class GameScreen {
     const { phase } = this.#view;
     if (phase === 'over') return 'Fin';
     if (this.#myRack.status === 'out') return 'Estás fuera';
-    if (phase === 'final') return 'Sin pistas: ¡canta!';
+    if (phase === 'final') return this.#myTurn ? 'Sin pistas: ¡canta!' : 'Sin pistas: canta';
     if (!this.#myTurn) return phase === 'reveal' ? this.#lastClueText() ?? 'Destapando…' : 'Preguntando…';
     if (this.#session.busy) return 'Enviando…';
     if (phase === 'reveal') return 'Destapa un color';

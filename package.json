@@ -1,7 +1,7 @@
 {
   "name": "cinco-luces",
   "version": "1.0.0",
-  "description": "Juego de deducción en pixel art para 2 a 4 personas. Sin dependencias.",
+  "description": "Juego de deducción en pixel art para 2 a 6 personas. Sin dependencias.",
   "private": true,
   "type": "module",
   "scripts": {

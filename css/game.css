@@ -75,12 +75,13 @@
 .prompting > .supply { visibility: hidden; }
 
 /* Atril */
-.rack { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr) 44px) minmax(0, 1fr); padding: 0 1px; min-height: 124px; align-items: start; }
-.plank { position: absolute; inset: 48px 0 auto; height: 16px; display: flex; justify-content: space-between; align-items: center; background: linear-gradient(#e9b24c 3px, #a8692f 3px 12px, #5b3323 12px); box-shadow: 0 0 0 2px var(--ink); }
+.pool .lantern, .rack .lantern:not(.mini) { --px: var(--own, 2px); }
+.rack { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr) calc(22 * var(--own, 2px))) minmax(0, 1fr); padding: 0 1px; min-height: 124px; align-items: start; }
+.plank { position: absolute; inset: calc(24 * var(--own, 2px)) 0 auto; height: 16px; display: flex; justify-content: space-between; align-items: center; background: linear-gradient(#e9b24c 3px, #a8692f 3px 12px, #5b3323 12px); box-shadow: 0 0 0 2px var(--ink); }
 .plank span { width: 14px; height: 4px; margin: 0 3px; background: var(--cream); font-size: 0; }
 .plank span:last-child { background: linear-gradient(var(--cream) 0 0) center / 4px 100% no-repeat, linear-gradient(var(--cream) 0 0) center / 100% 4px no-repeat; height: 14px; margin: 0; }
 .slot, .notch { position: relative; display: grid; justify-items: center; align-content: start; }
-.notch { padding-top: 52px; }
+.notch { padding-top: calc(26 * var(--own, 2px)); }
 .peg { width: 6px; height: 12px; background: #5b3323; margin-bottom: 4px; }
 .stack { display: grid; justify-items: center; }
 .slot .stack { padding-top: 12px; }
@@ -159,6 +160,24 @@
 /* Tres rivales ocupan más alto: la libreta cede un poco. */
 .game:has([data-count="3"]) .note { height: clamp(23px, 3.5dvh, 34px); }
 .game:has([data-count="3"]) .rack { min-height: 106px; }
+
+/* Cuatro o cinco rivales: todo cede unos píxeles para que la mesa completa siga a la vista. */
+.game:has(:is([data-count="4"], [data-count="5"])) { --own: 1.6667px; gap: 3px; }
+:is([data-count="4"], [data-count="5"]).rivals { gap: 3px; }
+:is([data-count="4"], [data-count="5"]) .rival { padding-block: 2px; }
+:is([data-count="4"], [data-count="5"]) .rival-head .avatar { width: 20px; height: 20px; }
+:is([data-count="4"], [data-count="5"]) .rival-name { line-height: 13px; }
+:is([data-count="4"], [data-count="5"]) .mini-slot .token { margin-top: -3px; }
+:is([data-count="4"], [data-count="5"]) .mini-slot .token + .token { margin-top: 0; }
+.game:has(:is([data-count="4"], [data-count="5"])) .topbar { height: 38px; }
+.game:has(:is([data-count="4"], [data-count="5"])) .pool { min-height: 52px; padding: 0; }
+.game:has(:is([data-count="4"], [data-count="5"])) .pool-button { height: 50px; }
+.game:has(:is([data-count="4"], [data-count="5"])) :is(.supply, .prompt) { min-height: 42px; }
+.game:has(:is([data-count="4"], [data-count="5"])) .stack-button { height: 38px; }
+.game:has(:is([data-count="4"], [data-count="5"])) .prompt .button { min-height: 42px; }
+.game:has(:is([data-count="4"], [data-count="5"])) .my-rack { padding-top: 2px; }
+.game:has(:is([data-count="4"], [data-count="5"])) .rack { min-height: 90px; }
+.game:has(:is([data-count="4"], [data-count="5"])) .note { height: clamp(22px, 3.3dvh, 34px); }
 
 @media (max-width: 380px) {
   .rivals[data-count="1"] .mini-rack { --px: 1.25px; --token: 15px; }

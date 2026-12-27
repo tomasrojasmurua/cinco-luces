@@ -1,4 +1,4 @@
-/** Los seis faroleros: retratos originales de 32×32. */
+/** Los ocho faroleros: retratos originales de 32×32. */
 import { INK } from './palette.js';
 import { Pixels } from './pixels.js';
 
@@ -99,6 +99,36 @@ const CHARACTERS = [
       for (const x of [8, 18]) art.ball(x + 3, 17, 3.6, 4, ['#fffaf0', '#fff1dc', '#e0ccd0']).rect(x + 2, 16, 3, 4, INK).rect(x + 2, 16, 1, 2, EYE);
       art.rect(14, 23, 4, 1, '#7d2a60').set(13, 22, '#7d2a60').set(18, 22, '#7d2a60').rect(6, 21, 2, 1, '#ff96a0').rect(24, 21, 2, 1, '#e0607c');
       art.ball(16, 6, 7, 4, ['#fffaf0', '#efe6dc', '#cbbfc8']).rect(7, 7, 18, 3, '#fffaf0').rect(7, 9, 18, 1, '#cbbfc8').rect(7, 7, 18, 1, '#3b6aa8');
+    },
+  },
+  {
+    name: 'Loro',
+    sky: ['#f0c060', '#c97a3c'],
+    draw(art) {
+      const green = ['#b6f07a', '#5cc05a', '#2a8a55', '#17564a'];
+      art.ball(16, 35, 13, 11, green).ball(16, 36, 7, 8, ['#ffd76a', '#f2a83a', '#c96a2a']);
+      art.polygon([[12, 8], [8, 0], [16, 5]], '#e4483f').polygon([[16, 6], [16, 0], [21, 5]], '#ff7a5c');
+      art.ball(16, 14, 10.5, 10, green);
+      art.ball(16, 7, 6, 3, ['#ff8c74', '#e4483f', '#b02a3a']);
+      art.ball(10, 14, 4.5, 4.5, ['#fffaf0', '#f2ead8', '#d8cdbf']).ball(22, 14, 4.5, 4.5, ['#fffaf0', '#f2ead8', '#c5b9ae']);
+      eyes(art, 9, 13, 12);
+      art.polygon([[12, 14], [20, 14], [20, 20], [16, 26], [13, 21]], '#4a3a4c').rect(13, 15, 3, 2, '#7d6a80').rect(13, 20, 7, 1, '#2c2030');
+    },
+  },
+  {
+    name: 'Llama',
+    sky: ['#d77a8e', '#8a3f6a'],
+    draw(art) {
+      const wool = ['#fffaf0', '#f3e6cf', '#d3bd9f', '#a08872'];
+      art.ball(16, 34, 12, 11, wool);
+      art.polygon([[9, 9], [7, 0], [13, 7]], wool[1]).polygon([[23, 9], [25, 0], [19, 7]], wool[2]);
+      art.polygon([[9, 7], [8, 3], [11, 6]], '#e79aa0').polygon([[23, 7], [24, 3], [21, 6]], '#c97683');
+      art.ball(16, 14, 8.5, 9.5, wool).ball(11.5, 7, 4, 3.5, wool).ball(20.5, 7, 4, 3.5, wool).ball(16, 6, 4.5, 4, wool);
+      art.ball(16, 19, 6, 4.8, ['#fff3dc', '#e8cfa8', '#c4a37c']);
+      art.rect(14, 17, 1, 2, INK).rect(17, 17, 1, 2, INK).rect(14, 21, 4, 1, '#8a5a4a');
+      eyes(art, 10, 12, 10);
+      art.rect(7, 26, 18, 3, '#d8483f').rect(7, 28, 18, 1, '#8f2739');
+      for (const [i, c] of ['#ffcf5c', '#4fc0b0', '#ffcf5c', '#4fc0b0'].entries()) art.rect(8 + i * 5, 29, 2, 3, c);
     },
   },
 ];

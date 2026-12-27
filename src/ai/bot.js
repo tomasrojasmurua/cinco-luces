@@ -76,7 +76,7 @@ export function chooseMove(view, level, rng) {
  */
 export function chooseCall(view, level, rng) {
   const hands = possibleHands(view);
-  const mustGamble = view.phase === 'final' || (level === 2 && hands.length === 2 &&
+  const mustGamble = (view.phase === 'final' && view.turn === view.me) || (level === 2 && hands.length === 2 &&
     view.racks.some((rack, seat) => seat !== view.me && rack.status === 'playing' && rivalUncertainty(view, seat) === 1));
   return hands.length === 1 || mustGamble ? { type: 'call', numbers: pick(hands, rng) } : null;
 }
