@@ -2,7 +2,6 @@
 export const COLOR_NAMES = ['coral', 'ámbar', 'jade', 'cielo', 'lila'];
 export const LEVEL_NAMES = ['Fácil', 'Normal', 'Experto'];
 export const EMOTES = ['¡Buena!', 'Mmm…', '¡Apúrate!', '¡Uy!', 'Jajaja', 'Casi…'];
-export const NOTE_LABELS = { manual: 'A mano', visible: 'Lo visible', logic: 'Todo' };
 
 export const ENDINGS = {
   full: 'La sala está llena.',

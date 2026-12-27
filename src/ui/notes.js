@@ -1,9 +1,7 @@
-/** Libreta: los 60 números. Se tachan tocando o arrastrando. */
+/** Libreta: los 60 números. Solo la persona los tacha, tocando o arrastrando: el juego nunca marca por ella. */
 import { play, vibrate } from '../audio/audio.js';
-import { possibleTiles, visibleTiles } from '../core/deduction.js';
 import { COLOR_COUNT, sparksOf, tilesOfColor } from '../core/tiles.js';
 import { emblem } from '../art/lantern.js';
-import { profile } from '../session/profile.js';
 import { local } from '../session/storage.js';
 import { h } from './dom.js';
 
@@ -11,16 +9,13 @@ import { h } from './dom.js';
 
 export class Notes {
   /** @type {Map<number, HTMLElement>} */ #cells = new Map();
-  /** @type {Set<number>} */ #manual = new Set();
-  /** @type {Set<number>} */ #auto = new Set();
+  /** @type {Set<number>} */ #crossed = new Set();
   #gameId = '';
   /** @type {boolean|null} */ #brush = null;
   /** @type {() => void} */ #onChange;
-  #allowLogic;
 
-  /** @param {{ allowLogic: boolean, onChange: () => void }} options */
-  constructor({ allowLogic, onChange }) {
-    this.#allowLogic = allowLogic;
+  /** @param {{ onChange: () => void }} options */
+  constructor({ onChange }) {
     this.#onChange = onChange;
     this.element = h('div', { class: 'notes', role: 'group', 'aria-label': 'Libreta' },
       Array.from({ length: COLOR_COUNT }, (_, color) => [
@@ -34,13 +29,13 @@ export class Notes {
       if (event.key !== 'Enter' && event.key !== ' ') return;
       event.preventDefault();
       const tile = this.#tileOf(event.target);
-      if (tile) this.#mark(tile, !this.#manual.has(tile));
+      if (tile) this.#mark(tile, !this.#crossed.has(tile));
     });
   }
 
   /** @param {number} tile */
   isCrossed(tile) {
-    return this.#auto.has(tile) || this.#manual.has(tile);
+    return this.#crossed.has(tile);
   }
 
   /** Número que queda para un color, si ya es uno solo. @param {number} color */
@@ -54,27 +49,20 @@ export class Notes {
     if (view.id !== this.#gameId) {
       this.#gameId = view.id;
       const saved = local.get('notes', { id: '', tiles: /** @type {number[]} */ ([]) });
-      this.#manual = new Set(saved.id === view.id ? saved.tiles : []);
+      this.#crossed = new Set(saved.id === view.id ? saved.tiles : []);
     }
-    this.#auto = this.#deduce(view);
     this.#render();
+  }
+
+  get isEmpty() {
+    return this.#crossed.size === 0;
   }
 
   erase() {
-    this.#manual.clear();
+    this.#crossed.clear();
     this.#save();
     this.#render();
     this.#onChange();
-  }
-
-  /** @param {GameView} view @returns {Set<number>} */
-  #deduce(view) {
-    if (profile.notes === 'manual') return new Set();
-    if (profile.notes === 'logic' && this.#allowLogic && view.racks[view.me].status === 'playing') {
-      const possible = possibleTiles(view);
-      return new Set([...this.#cells.keys()].filter((tile) => !possible.has(tile)));
-    }
-    return visibleTiles(view);
   }
 
   /** @param {number} tile @param {number} color */
@@ -94,8 +82,8 @@ export class Notes {
   /** @param {PointerEvent} event */
   #start(event) {
     const tile = this.#tileOf(event.target);
-    if (!tile || this.#auto.has(tile)) return;
-    this.#brush = !this.#manual.has(tile);
+    if (!tile) return;
+    this.#brush = !this.#crossed.has(tile);
     this.#mark(tile, this.#brush);
   }
 
@@ -103,13 +91,13 @@ export class Notes {
   #paintAt(event) {
     if (this.#brush === null) return;
     const tile = this.#tileOf(document.elementFromPoint(event.clientX, event.clientY));
-    if (tile && !this.#auto.has(tile) && this.#manual.has(tile) !== this.#brush) this.#mark(tile, this.#brush);
+    if (tile && this.#crossed.has(tile) !== this.#brush) this.#mark(tile, this.#brush);
   }
 
   /** @param {number} tile @param {boolean} crossed */
   #mark(tile, crossed) {
-    if (crossed) this.#manual.add(tile);
-    else this.#manual.delete(tile);
+    if (crossed) this.#crossed.add(tile);
+    else this.#crossed.delete(tile);
     play('mark', crossed ? 0 : 5);
     vibrate(6);
     this.#save();
@@ -118,14 +106,13 @@ export class Notes {
   }
 
   #save() {
-    local.set('notes', { id: this.#gameId, tiles: [...this.#manual] });
+    local.set('notes', { id: this.#gameId, tiles: [...this.#crossed] });
   }
 
   #render() {
     for (const [tile, cell] of this.#cells) {
       const crossed = this.isCrossed(tile);
       cell.classList.toggle('crossed', crossed);
-      cell.classList.toggle('auto', this.#auto.has(tile));
       cell.setAttribute('aria-label', `${tile}${crossed ? ', tachado' : ''}`);
       cell.setAttribute('aria-pressed', String(crossed));
     }

@@ -1,5 +1,5 @@
 /**
- * Razonamiento lógico a partir de una vista. Lo usan la IA y la ayuda de notas.
+ * Razonamiento lógico a partir de una vista. Solo lo usa la IA: a las personas no se les dan pistas.
  *
  * @typedef {import('./types.js').GameView} GameView
  * @typedef {import('./types.js').Tile} Tile
@@ -56,6 +56,3 @@ export function rivalUncertainty(view, seat) {
   for (const { tile } of view.racks[seat].slots) if (tile !== null) excluded.delete(tile);
   return ascendingHands(slotDomains(view, seat, excluded)).length;
 }
-
-/** Números que aún pueden estar en tu atril. @param {GameView} view @returns {Set<Tile>} */
-export const possibleTiles = (view) => new Set(possibleHands(view).flat());

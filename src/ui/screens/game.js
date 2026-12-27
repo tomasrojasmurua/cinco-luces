@@ -5,7 +5,7 @@
  * @typedef {import('../../core/types.js').GameEvent} GameEvent
  * @typedef {import('../../core/types.js').Action} Action
  */
-import { avatar, button, describe, icon, iconButton, lantern, openDialog, toast } from '../components.js';
+import { avatar, button, confirmDialog, describe, icon, iconButton, lantern, openDialog, toast } from '../components.js';
 import { play, vibrate } from '../../audio/audio.js';
 import { profile, updateProfile } from '../../session/profile.js';
 import { openCallSheet, presentCall } from '../call.js';
@@ -53,7 +53,7 @@ export class GameScreen {
     this.#app = app;
     this.#session = session;
     this.#shown = /** @type {Snapshot} */ (session.snapshot);
-    this.#notes = new Notes({ allowLogic: session.role === 'solo', onChange: () => this.#renderRack() });
+    this.#notes = new Notes({ onChange: () => this.#renderRack() });
     this.#callButton = button('¡Cinco luces!', () => this.#openCall(), { tone: 'coral', wide: true });
 
     this.element = h('section', { class: 'game' },
@@ -67,7 +67,7 @@ export class GameScreen {
       h('div', { class: 'table' }, this.#supply, this.#pool),
       this.#prompt, this.#rack, this.#notes.element,
       h('footer', { class: 'dock' }, this.#callButton,
-        iconButton('eraser', 'Borrar mis marcas', () => { this.#notes.erase(); toast('Libreta limpia'); })));
+        iconButton('eraser', 'Borrar mis marcas', () => this.#confirmErase())));
 
     session.on('game', (update) => { this.#queue.push(update); this.#drain(); });
     session.on('emote', ({ seat, emote }) => this.#say(seat, EMOTES[emote] ?? '', 'emote'));
@@ -300,6 +300,11 @@ export class GameScreen {
     this.#renderTable();
     this.#renderRack();
     this.#renderPrompt();
+  }
+
+  #confirmErase() {
+    if (this.#notes.isEmpty) return;
+    confirmDialog('¿Borrar tus marcas?', 'Borrar', () => this.#notes.erase());
   }
 
   #openCall() {

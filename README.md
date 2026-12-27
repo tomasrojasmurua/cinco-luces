@@ -19,6 +19,7 @@ No hay que compilar ni instalar nada.
 - En tu turno **destapas** un farol y luego **preguntas** con uno de los que están a la vista:
   - **Ordenar:** el farol se ubica en tu fila, entre los que corresponde.
   - **Comparar:** sabes si tiene las mismas chispas que uno tuyo.
+- La libreta es manual: cada quien tacha los números que van saliendo.
 - Puedes **cantar** en cualquier momento, incluso fuera de turno, una sola vez. Si aciertas, ganas. Si fallas, quedas fuera.
 - Si solo queda una persona sin fallar, gana.
 

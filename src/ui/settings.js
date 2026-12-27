@@ -1,9 +1,8 @@
 import { AVATAR_COUNT, avatarName, avatarUrl } from '../art/avatars.js';
 import { applyVolume, play, vibrate } from '../audio/audio.js';
-import { NAME_LENGTH, NOTE_MODES, profile, updateProfile } from '../session/profile.js';
+import { NAME_LENGTH, profile, updateProfile } from '../session/profile.js';
 import { button, choice, openDialog } from './components.js';
 import { h } from './dom.js';
-import { NOTE_LABELS } from './strings.js';
 
 const ON_OFF = [{ value: true, label: 'Sí' }, { value: false, label: 'No' }];
 
@@ -16,8 +15,6 @@ export function openSettings(onClose) {
       choice('Música', ON_OFF, profile.music, (music) => { updateProfile({ music }); applyVolume(); }),
       choice('Efectos', ON_OFF, profile.sound, (sound) => { updateProfile({ sound }); applyVolume(); }),
       choice('Vibración', ON_OFF, profile.vibration, (vibration) => { updateProfile({ vibration }); vibrate(30); }),
-      choice('Tachar solo', NOTE_MODES.map((value) => ({ value, label: NOTE_LABELS[value] })), profile.notes, (notes) => updateProfile({ notes })),
-      h('p', { class: 'hint' }, '«Todo» deduce por ti. Solo contra la IA.'),
     ],
   });
 }

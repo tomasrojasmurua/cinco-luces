@@ -2,7 +2,6 @@
 import { local, tab } from './storage.js';
 
 export const NAME_LENGTH = 10;
-export const NOTE_MODES = /** @type {const} */ (['manual', 'visible', 'logic']);
 
 /** @param {unknown} text */
 export const cleanText = (text) =>
@@ -14,7 +13,6 @@ const DEFAULTS = {
   sound: true,
   music: true,
   vibration: true,
-  notes: /** @type {typeof NOTE_MODES[number]} */ ('visible'),
   seenRules: false,
   soloRivals: 1,
   soloLevel: /** @type {import('../core/types.js').BotLevel} */ (1),
