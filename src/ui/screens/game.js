@@ -33,6 +33,8 @@ export class GameScreen {
   /** @type {Closable|null} */ #pauseDialog = null;
   /** @type {Closable|null} */ #callSheet = null;
   /** @type {Closable|null} */ #results = null;
+  /** Contra la IA, dejar la app no regala turnos. */
+  #pauseWhenHidden = () => { if (document.hidden && this.#session.role === 'solo') this.#session.setPaused(true); };
   #presenting = false;
   #disposed = false;
 
@@ -73,6 +75,7 @@ export class GameScreen {
       this.#link.hidden = link === 'online';
       this.#link.textContent = LINKS[link];
     });
+    document.addEventListener('visibilitychange', this.#pauseWhenHidden);
     this.#render();
     this.#syncPause();
     if (this.#shown.view.phase === 'over') this.#showResults();
@@ -80,6 +83,7 @@ export class GameScreen {
 
   dispose() {
     this.#disposed = true;
+    document.removeEventListener('visibilitychange', this.#pauseWhenHidden);
     this.#pauseDialog?.close();
     this.#callSheet?.close();
     this.#results?.close();
@@ -111,7 +115,8 @@ export class GameScreen {
     }
     const call = events.find((event) => event.type === 'call');
     if (call) {
-      this.#callSheet?.close();
+      // Un fallo ajeno no borra lo que estabas armando.
+      if (call.success) this.#callSheet?.close();
       await presentCall(snapshot.players[call.seat], call);
       if (this.#disposed) return;
     }
@@ -286,6 +291,7 @@ export class GameScreen {
     vibrate(12);
     if (this.#session.act(action)) {
       play('error');
+      if (action.type === 'call') toast('No llegó. Canta otra vez');
       return;
     }
     if (!this.#session.busy) return;

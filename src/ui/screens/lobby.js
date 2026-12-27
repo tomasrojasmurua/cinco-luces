@@ -57,12 +57,14 @@ export function lobbyScreen(app, session) {
   session.on('lobby', ({ players }) => render(players));
   session.on('link', (link) => {
     if (link === 'connecting') status.textContent = 'Conectando…';
-    else if (link === 'waiting-host' && !host) status.textContent = LINKS['waiting-host'];
+    else if (link === 'waiting-host' && !host && session.lobby) status.textContent = LINKS['waiting-host'];
     else render(session.lobby?.players ?? []);
   });
   if (host) status.textContent = 'Conectando…';
   setTimeout(() => {
-    if (status.isConnected && status.textContent === 'Conectando…') status.textContent = 'Sin conexión. Revisa tu internet';
+    if (!status.isConnected) return;
+    if (status.textContent === 'Conectando…') status.textContent = 'Sin conexión. Revisa tu internet';
+    else if (!host && !session.lobby) status.textContent = 'Nadie responde. ¿Está bien el código?';
   }, SLOW_CONNECTION_MS);
 
   return h('section', { class: 'screen lobby' },

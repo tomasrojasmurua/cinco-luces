@@ -14,6 +14,8 @@ const RELAYS = [
 ];
 const MAX_RETRY_MS = 15000;
 const MEMORY = 400;
+/** Tras este tiempo en segundo plano el sistema suele matar las conexiones sin avisar. */
+const STALE_MS = 8000;
 
 /** En desarrollo local, `?relay=ws://localhost:9001` usa el servidor de pruebas. */
 function relayUrls() {
@@ -33,7 +35,15 @@ export class Channel extends Emitter {
   /** @type {Awaited<ReturnType<typeof deriveSecret>>|null} */ #secret = null;
   #closed = false;
   #online = false;
-  #wake = () => { if (document.visibilityState === 'visible') this.#reconnectNow(); };
+  #hiddenAt = 0;
+  #wake = () => {
+    if (document.visibilityState !== 'visible') {
+      this.#hiddenAt = Date.now();
+      return;
+    }
+    this.#reconnectNow(this.#hiddenAt > 0 && Date.now() - this.#hiddenAt > STALE_MS);
+    this.#hiddenAt = 0;
+  };
 
   /** @param {string} me */
   constructor(me) {
@@ -99,9 +109,10 @@ export class Channel extends Emitter {
     }
   }
 
-  /** Al volver de otra app (por ejemplo WhatsApp) no espera el siguiente reintento. */
-  #reconnectNow() {
+  /** Al volver de otra app (por ejemplo WhatsApp) no espera el siguiente reintento. @param {boolean} stale */
+  #reconnectNow(stale) {
     for (const [url, route] of this.#routes) {
+      if (stale) route.connection?.close();
       if (!route.connection) {
         route.retry = 0;
         this.#connect(url);

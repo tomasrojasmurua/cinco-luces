@@ -76,6 +76,8 @@ export class App {
 
   /** @param {string} code @param {string} [id] identidad anterior, para recuperar el asiento */
   joinRoom(code, id) {
+    const mine = savedRoom();
+    if (mine?.code === code) return this.resumeRoom(mine);
     if (id) tab.set('id', id);
     this.#enterRoom(new GuestSession(asPlayer(id), code));
   }
@@ -97,6 +99,7 @@ export class App {
 
   /** @param {string} code */
   #openInvitation(code) {
+    this.#endSession();
     const mine = savedRoom();
     if (mine?.code === code) return this.resumeRoom(mine);
     const seat = /** @type {{ code: string, me: { id: string } }|null} */ (local.get('guest', null));

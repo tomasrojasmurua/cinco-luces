@@ -7,7 +7,7 @@
  * @typedef {import('../core/types.js').Player} Player
  * @typedef {import('../core/types.js').Snapshot} Snapshot
  *
- * @typedef {{ code: string, players: Player[], started: boolean }} Lobby
+ * @typedef {{ code: string, players: Player[], started: boolean, seq: number }} Lobby
  *
  * @typedef {object} SessionEvents
  * @property {{ snapshot: Snapshot, events: GameEvent[] }} game

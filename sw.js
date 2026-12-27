@@ -9,7 +9,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {
-      const response = await fetch(request);
+      const response = await fetch(request, { cache: 'no-cache' }); // nunca mezclar versiones
       if (response.ok) event.waitUntil(cache.put(request, response.clone()));
       return response;
     } catch {

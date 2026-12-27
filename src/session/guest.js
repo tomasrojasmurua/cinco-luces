@@ -109,6 +109,7 @@ export class GuestSession extends Session {
 
   /** @param {import('./session.js').Lobby} lobby */
   #receiveLobby(lobby) {
+    if (lobby.seq < this.#seq) return; // llegó tarde: la partida ya avanzó
     this.#joined = lobby.players.some((p) => p.id === this.me.id);
     this.lobby = lobby;
     if (!lobby.started) this.snapshot = null;

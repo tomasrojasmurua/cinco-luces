@@ -7,6 +7,9 @@ import { createServer } from 'node:http';
 import { concat, packet, readPackets } from '../src/net/mqtt.js';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+/** Red mala a propósito: LOSS=0.2 JITTER=400 node tools/relay.mjs */
+const LOSS = Number(process.env.LOSS ?? 0);
+const JITTER_MS = Number(process.env.JITTER ?? 0);
 /** @type {Map<import('node:stream').Duplex, Set<string>>} */
 const clients = new Map();
 
@@ -39,7 +42,14 @@ function handle(socket, { type, body }) {
   if (type === 1) reply(packet(0x20, new Uint8Array([0, 0])));
   else if (type === 8) { clients.get(socket)?.add(text(2)); reply(packet(0x90, new Uint8Array([body[0], body[1], 0]))); }
   else if (type === 12) reply(new Uint8Array([0xd0, 0]));
-  else if (type === 3) for (const [other, topics] of clients) if (topics.has(text(0))) other.write(frame(packet(0x30, body)));
+  else if (type === 3) {
+    for (const [other, topics] of clients) {
+      if (!topics.has(text(0)) || Math.random() < LOSS) continue;
+      const send = () => { if (!other.destroyed) other.write(frame(packet(0x30, body))); };
+      setTimeout(send, Math.random() * JITTER_MS);
+      if (Math.random() < LOSS) setTimeout(send, Math.random() * JITTER_MS * 2); // duplicado
+    }
+  }
 }
 
 const server = createServer();

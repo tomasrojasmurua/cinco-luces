@@ -25,6 +25,8 @@ export class RuleError extends Error {
   }
 }
 
+const ACTION_TYPES = ['reveal', 'sort', 'compare', 'call'];
+
 /** @param {unknown} condition @param {string} code @returns {asserts condition} */
 function rule(condition, code) {
   if (!condition) throw new RuleError(code);
@@ -74,6 +76,7 @@ export const notchFor = (hand, tile) => hand.filter((own) => own < tile).length;
  */
 export function applyAction(previous, seat, action) {
   rule(previous.phase !== 'over', 'game-over');
+  rule(ACTION_TYPES.includes(action?.type), 'unknown-action');
   const state = structuredClone(previous);
   const rack = state.racks[seat];
   rule(rack, 'unknown-seat');
@@ -89,6 +92,7 @@ export function applyAction(previous, seat, action) {
   rule(state.turn === seat, 'not-your-turn');
   if (action.type === 'reveal') {
     rule(state.phase === 'reveal', 'wrong-phase');
+    rule(Number.isInteger(action.color), 'empty-color');
     const tile = state.supply[action.color]?.pop();
     rule(tile, 'empty-color');
     state.pool.push(tile);
@@ -108,6 +112,7 @@ export function applyAction(previous, seat, action) {
     rack.sorted[notch].push(tile);
     events.push({ type: 'sort', seat, tile, notch, neighbor });
   } else {
+    rule(Number.isInteger(action.slot), 'unknown-slot');
     const own = rack.tiles[action.slot];
     rule(own, 'unknown-slot');
     const match = sparksOf(own) === sparksOf(tile);

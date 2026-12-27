@@ -27,6 +27,7 @@ export class HostSession extends Session {
   /** @type {ReturnType<typeof setInterval>|undefined} */ #heartbeat;
   /** Suelta el candado de pestaña única. @type {(() => void)|undefined} */ #release;
   #seq = 0;
+  #lastBeat = Date.now();
   /** @type {Player[]} */ players;
   role = /** @type {const} */ ('host');
 
@@ -44,7 +45,7 @@ export class HostSession extends Session {
   }
 
   get lobby() {
-    return { code: this.code, players: this.players, started: Boolean(this.#table) };
+    return { code: this.code, players: this.players, started: Boolean(this.#table), seq: this.#seq };
   }
 
   async open() {
@@ -75,6 +76,7 @@ export class HostSession extends Session {
     if (!this.canStart) {
       this.#table = null;
       this.snapshot = null;
+      this.#seq += 1;
       this.#broadcastLobby();
       return;
     }
@@ -164,6 +166,10 @@ export class HostSession extends Session {
         id, kind: 'human', online: true, name: cleanText(data?.name), avatar: Number(data?.avatar) || 0,
       }];
     } else {
+      if (!this.#table) {
+        const changes = { name: cleanText(data?.name), avatar: Number(data?.avatar) || 0 };
+        this.players = this.players.map((p, i) => (i === seat ? { ...p, ...changes } : p));
+      }
       this.#setPresence(seat, true);
     }
     this.#broadcastLobby();
@@ -199,6 +205,9 @@ export class HostSession extends Session {
   #beat() {
     this.#channel.send('beat', { seq: this.#seq, started: Boolean(this.#table) });
     const now = Date.now();
+    // Si este teléfono estuvo dormido, el silencio fue nuestro: nadie más se desconectó.
+    if (now - this.#lastBeat > OFFLINE_MS) this.#lastSeen.clear();
+    this.#lastBeat = now;
     this.players.forEach((player, seat) => {
       if (seat === 0 || player.kind === 'bot' || !player.online) return;
       const seen = this.#lastSeen.get(player.id);
