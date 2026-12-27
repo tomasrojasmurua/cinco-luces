@@ -1,6 +1,6 @@
 /**
  * Fondo vivo: un puerto de cerros al anochecer. Lo estático se dibuja una sola vez;
- * cada cuadro solo anima agua, estrellas, ventanas, ascensor y faroles flotantes.
+ * cada cuadro anima el agua, la luz y a quienes viven aquí.
  */
 import { createRng } from '../core/rng.js';
 import { BRASS, INK, LANTERNS, SEA, SKY, mix } from './palette.js';
@@ -31,6 +31,14 @@ export class Scene {
   /** @type {{ x: number, y: number, phase: number }[]} */ #windows = [];
   /** @type {{ x: number, y: number, speed: number, sway: number, sprite: HTMLCanvasElement }[]} */ #floaters = [];
   /** @type {Spark[]} */ #sparks = [];
+  /** Faroles que la partida ha soltado al cielo. @type {{ x: number, y: number, vy: number, sway: number, sprite: HTMLCanvasElement }[]} */ #released = [];
+  /** @type {{ x: number, y: number }[]} */ #chimneys = [];
+  /** @type {{ x: number, speed: number, coat: string, phase: number }[]} */ #strollers = [];
+  /** @type {{ x: number, y: number, half: number, speed: number, shape: number[] }[]} */ #clouds = [];
+  /** @type {{ x: number, y: number }[]} */ #lamps = [];
+  /** Destello de color que tiñe el puerto cuando aparece un farol. */ #flash = { color: '', power: 0 };
+  /** Lluvia de 0 a 1. */ #rain = 0;
+  #raining = false;
   #funicular = { x0: 0, y0: 0, x1: 0, y1: 0 };
   #lighthouse = { x: 0, y: 0 };
   #shore = 0;
@@ -44,6 +52,25 @@ export class Scene {
     this.#resize();
     addEventListener('resize', () => this.#resize());
     requestAnimationFrame((t) => this.#loop(t));
+  }
+
+  /** El puerto responde a un farol recién destapado: se tiñe y uno igual sube al cielo. @param {number} color */
+  release(color) {
+    if (this.#reducedMotion) return;
+    this.#flash = { color: LANTERNS[color].glow, power: 0.3 };
+    this.#released = [...this.#released, {
+      x: this.#canvas.width * (0.12 + Math.random() * 0.72), y: this.#shore - 6, vy: 0.22 + Math.random() * 0.2, sway: Math.random() * 6, sprite: skyLantern(color),
+    }].slice(-40);
+  }
+
+  /** Suelta un enjambre de faroles. @param {number} [count] */
+  releaseMany(count = 24) {
+    for (let i = 0; i < count; i++) setTimeout(() => this.release(i % LANTERNS.length), i * 130);
+  }
+
+  /** @param {'calm'|'rain'} weather */
+  setWeather(weather) {
+    this.#raining = weather === 'rain';
   }
 
   /** Fuegos artificiales de celebración. @param {number} [bursts] */
@@ -92,7 +119,10 @@ export class Scene {
       for (let x = 0; x < width; x++) dot(x, y, dithered(SKY, (y / (shore * 0.93)) ** 1.25, x, y));
     }
     this.#paintMoon(dot, width * 0.8, height * 0.075);
-    this.#paintClouds(dot, width, shore, rng);
+    this.#clouds = Array.from({ length: 8 }, () => ({
+      x: rng() * width, y: Math.round(shore * (0.3 + rng() * 0.36)), half: 12 + Math.floor(rng() * 26), speed: 0.35 + rng() * 0.9,
+      shape: Array.from({ length: 5 }, () => rng() * 6),
+    }));
     this.#paintMountains(dot, width, shore, rng);
     this.#stars = Array.from({ length: Math.round(width / 3) }, () => ({
       x: Math.floor(rng() * width), y: Math.floor(rng() ** 1.4 * shore * 0.55), phase: rng() * 9,
@@ -123,21 +153,6 @@ export class Scene {
   }
 
   /** @param {Dot} dot @param {number} width @param {number} shore @param {() => number} rng */
-  #paintClouds(dot, width, shore, rng) {
-    for (let i = 0; i < 7; i++) {
-      const cy = shore * (0.42 + rng() * 0.26);
-      const cx = rng() * width;
-      const half = 14 + rng() * 26;
-      for (let x = -half; x < half; x++) {
-        const thickness = Math.round((1 - (x / half) ** 2) * 3 + Math.sin(x * 0.7 + i) * 0.8);
-        if (thickness < 1) continue;
-        dot(cx + x, cy - thickness, mix('#f0a878', SKY[5], 0.35));
-        dot(cx + x, cy - thickness + 1, mix('#a87a70', SKY[4], 0.35), 1, thickness);
-      }
-    }
-  }
-
-  /** @param {Dot} dot @param {number} width @param {number} shore @param {() => number} rng */
   #paintMountains(dot, width, shore, rng) {
     const offset = rng() * 9;
     for (let x = 0; x < width; x++) {
@@ -156,6 +171,7 @@ export class Scene {
   /** @param {Dot} dot @param {number} width @param {number} shore @param {() => number} rng */
   #paintHills(dot, width, shore, rng) {
     this.#windows = [];
+    this.#chimneys = [];
     const crest = (/** @type {number} */ x) => {
       const t = x / width;
       return shore * 0.27 * (0.42 + 0.58 * Math.abs(Math.cos(t * 3.5 + 0.25)) ** 1.1) + Math.sin(x * 0.13) * 2;
@@ -176,6 +192,8 @@ export class Scene {
         x += w + Math.floor(rng() * 3) - 1;
       }
     }
+    this.#paintTrees(dot, width, shore, crest, rng);
+    this.#paintGarlands(dot, width, shore, crest);
     this.#paintFunicular(dot, width, shore, crest);
   }
 
@@ -198,6 +216,12 @@ export class Scene {
       dot(x - 1, top - 2, mix(roof, '#ffd9a8', 0.25), w + 2, 1);
       dot(x - 1, top - 1, roof, w + 2, 1);
     }
+    if (rng() > 0.72) { // chimenea
+      const cx = x + 2 + Math.floor(rng() * (w - 5));
+      dot(cx, top - 6, shade, 2, 5);
+      dot(cx, top - 6, light, 2, 1);
+      if (rng() > 0.45) this.#chimneys.push({ x: cx + 1, y: top - 7 });
+    } else if (rng() > 0.86) this.#paintCat(dot, x + 2 + Math.floor(rng() * (w - 6)), top - 3);
     for (let wy = top + 2; wy < base - 4; wy += 5) {
       for (let wx = x + 2; wx < x + w - 4; wx += 4) {
         const lit = rng() > 0.42;
@@ -209,6 +233,46 @@ export class Scene {
         }
       }
     }
+  }
+
+  /** Gato de tejado. @param {Dot} dot @param {number} x @param {number} y */
+  #paintCat(dot, x, y) {
+    dot(x, y - 1, '#0b141f', 4, 2);
+    dot(x + 3, y - 3, '#0b141f', 2, 2);
+    dot(x + 3, y - 4, '#0b141f');
+    dot(x - 1, y - 3, '#0b141f', 1, 3);
+  }
+
+  /** @param {Dot} dot @param {number} width @param {number} shore @param {(x: number) => number} crest @param {() => number} rng */
+  #paintTrees(dot, width, shore, crest, rng) {
+    for (let i = 0; i < width / 22; i++) {
+      const x = Math.floor(rng() * width);
+      const y = Math.round(shore - crest(x) * (0.15 + rng() * 0.85)) + 2;
+      if (rng() > 0.6) { // palma
+        dot(x, y - 11, '#4a3a36', 1, 12);
+        for (const [dx, dy] of [[-4, 1], [-3, 0], [-2, -1], [-1, -1], [1, -1], [2, -1], [3, 0], [4, 1], [0, -2], [-2, 1], [2, 1]]) dot(x + dx, y - 12 + dy, dx < 0 ? '#3f8a62' : '#23604f');
+      } else {
+        for (let dy = 0; dy < 6; dy++) dot(x - 2 + (dy === 0 || dy === 5 ? 1 : 0), y - 7 + dy, dy < 2 ? '#3a7d5c' : '#1d5247', dy === 0 || dy === 5 ? 3 : 5);
+        dot(x, y - 1, '#3b2d30', 1, 2);
+      }
+    }
+  }
+
+  /** Guirnaldas de ampolletas entre los cerros. @param {Dot} dot @param {number} width @param {number} shore @param {(x: number) => number} crest */
+  #paintGarlands(dot, width, shore, crest) {
+    const posts = [0.3, 0.48, 0.66, 0.84].map((t) => ({ x: Math.round(width * t), y: Math.round(shore - crest(width * t) * 0.55 - 12) }));
+    posts.forEach((from, i) => {
+      dot(from.x, from.y, '#2c2530', 1, 14);
+      const to = posts[i + 1];
+      if (!to) return;
+      const span = to.x - from.x;
+      for (let k = 0; k <= span; k++) {
+        const t = k / span;
+        const y = from.y + (to.y - from.y) * t + Math.sin(t * Math.PI) * 7;
+        dot(from.x + k, y, '#1a2530');
+        if (k % 5 === 2) dot(from.x + k, y + 1, LANTERNS[(k + i) % 5].lit[1], 1, 2);
+      }
+    });
   }
 
   /** @param {Dot} dot @param {number} width @param {number} shore @param {(x: number) => number} crest */
@@ -237,6 +301,18 @@ export class Scene {
     dot(0, shore - 3, '#3a3036', width, 3);
     dot(0, shore - 3, '#8a6a55', width, 1);
     for (let x = 2; x < width; x += 9) dot(x, shore - 2, '#231d26', 2, 5);
+
+    this.#lamps = [];
+    for (let x = 14; x < width * 0.82; x += 34) {
+      this.#lamps.push({ x, y: shore - 17 });
+      dot(x, shore - 15, '#1f1a26', 1, 13);
+      dot(x - 1, shore - 3, '#1f1a26', 3, 1);
+      dot(x - 2, shore - 16, '#2c2530', 5, 1);
+      dot(x - 1, shore - 19, '#ffe9a3', 3, 3);
+      dot(x - 1, shore - 20, '#2c2530', 3, 1);
+    }
+    const coats = ['#d8574a', '#4fa37c', '#e79a3c', '#8f6bb8'];
+    this.#strollers = coats.map((coat, i) => ({ x: width * (0.1 + i * 0.21), speed: (i % 2 ? -1 : 1) * (2.2 + i * 0.7), coat, phase: i * 1.7 }));
 
     const x = Math.round(width * 0.9);
     const top = shore - 46;
@@ -275,19 +351,194 @@ export class Scene {
       ctx.fillStyle = glow > 0.55 ? '#fff6d8' : '#6f9aa0';
       ctx.fillRect(x, y, 1, 1);
     }
+    this.#drawShootingStar(t, width);
+    this.#drawClouds(t, width);
+    this.#drawGulls(t, width);
     ctx.fillStyle = '#1a3f4c';
     for (const { x, y, phase } of this.#windows) if ((t * 0.12 + phase) % 5 < 1.4) ctx.fillRect(x, y, 2, 3);
 
+    this.#drawSmoke(t);
     this.#drawFunicular(t);
+    this.#drawLamps(t);
+    this.#drawStrollers(t, width);
     this.#drawBeam(t);
     for (const f of this.#floaters) {
       const y = ((f.y - t * f.speed * 30) % (this.#shore + 30) + this.#shore + 30) % (this.#shore + 30) - 20;
       ctx.drawImage(f.sprite, Math.round(f.x + Math.sin(t * 0.5 + f.sway) * 6), Math.round(y));
     }
+    this.#drawReleased(t);
     this.#drawSparks();
     this.#drawWater(t, width, height);
+    this.#drawFish(t, width, height);
     this.#drawBoat(width * 0.5 + Math.sin(t * 0.15) * 5, this.#shore + 9 + Math.sin(t * 1.3) * 0.9, '#d8574a');
     this.#drawBoat(width * 0.16 + Math.sin(t * 0.11 + 2) * 4, this.#shore + 17 + Math.sin(t * 1.1 + 1) * 0.9, '#3f8fb0');
+    this.#drawFlash(width, height);
+    this.#drawRain(t, width, height);
+  }
+
+  /** Nubes teñidas por el último sol, que derivan muy lento. @param {number} t @param {number} width */
+  #drawClouds(t, width) {
+    const ctx = this.#ctx;
+    for (const { x, y, half, speed, shape } of this.#clouds) {
+      const left = Math.round(((x + t * speed) % (width + half * 2)) - half * 2);
+      for (let i = 0; i < half * 2; i++) {
+        const u = i / half - 1;
+        const thickness = Math.round((1 - u * u) * 3.4 + Math.sin(i * 0.45 + shape[0]) * 0.9 + Math.sin(i * 0.17 + shape[1]) * 0.9);
+        if (thickness < 1) continue;
+        ctx.fillStyle = '#b98f7c';
+        ctx.fillRect(left + i, y - thickness, 1, 1);
+        ctx.fillStyle = '#6b6e72';
+        ctx.fillRect(left + i, y - thickness + 1, 1, Math.max(1, thickness >> 1));
+        ctx.fillStyle = '#3b5c66';
+        ctx.fillRect(left + i, y - (thickness >> 1), 1, (thickness >> 1) + 1);
+      }
+    }
+  }
+
+  /** Una estrella fugaz de tanto en tanto. @param {number} t @param {number} width */
+  #drawShootingStar(t, width) {
+    const cycle = t % 13;
+    if (cycle > 0.9) return;
+    const seed = Math.floor(t / 13);
+    const x = width * (0.2 + ((seed * 0.37) % 0.6)) + cycle * 70;
+    const y = 12 + ((seed * 17) % 30) + cycle * 26;
+    for (let i = 0; i < 12; i++) {
+      this.#ctx.fillStyle = i < 2 ? '#ffffff' : i < 6 ? '#cfe9e4' : '#4d7c86';
+      this.#ctx.fillRect(Math.round(x - i * 2), Math.round(y - i * 0.75), i < 3 ? 2 : 1, 1);
+    }
+  }
+
+  /** Bandada de gaviotas. @param {number} t @param {number} width */
+  #drawGulls(t, width) {
+    const ctx = this.#ctx;
+    for (let i = 0; i < 5; i++) {
+      const x = Math.round(((t * (7 + i * 0.6) + i * 23) % (width + 120)) - 40);
+      const y = Math.round(this.#shore * 0.34 + Math.sin(t * 0.6 + i) * 6 + i * 4);
+      const up = Math.sin(t * 6 + i * 1.3) > 0;
+      ctx.fillStyle = '#f3e9dc';
+      ctx.fillRect(x, y, 2, 1);
+      ctx.fillRect(x - 2, y + (up ? -1 : 0), 2, 1);
+      ctx.fillRect(x + 2, y + (up ? -1 : 0), 2, 1);
+      ctx.fillRect(x - 3, y + (up ? -2 : 1), 1, 1);
+      ctx.fillRect(x + 4, y + (up ? -2 : 1), 1, 1);
+    }
+  }
+
+  /** @param {number} t */
+  #drawSmoke(t) {
+    const ctx = this.#ctx;
+    this.#chimneys.forEach(({ x, y }, index) => {
+      for (let i = 0; i < 5; i++) {
+        const age = (t * 0.35 + i / 5 + index * 0.13) % 1;
+        ctx.globalAlpha = 0.5 * (1 - age);
+        ctx.fillStyle = '#a9b4b8';
+        const size = 1 + Math.floor(age * 3);
+        ctx.fillRect(Math.round(x + Math.sin(age * 5 + index) * 2 + age * 5), Math.round(y - age * 15), size, size);
+      }
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  /** Halo tembloroso de los faroles del muelle. @param {number} t */
+  #drawLamps(t) {
+    const ctx = this.#ctx;
+    ctx.fillStyle = '#ffcf5c';
+    this.#lamps.forEach(({ x, y }, i) => {
+      const flicker = 0.5 + 0.5 * Math.sin(t * 3 + i * 2) * Math.sin(t * 7.3 + i);
+      for (const [radius, alpha] of [[8, 0.07], [5, 0.12], [3, 0.2]]) {
+        ctx.globalAlpha = alpha * (0.75 + flicker * 0.4);
+        ctx.fillRect(x - radius + 1, y - radius + 2, radius * 2 - 1, radius * 2 - 3);
+        ctx.fillRect(x - radius + 2, y - radius + 1, radius * 2 - 3, radius * 2 - 1);
+      }
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  /** Gente que pasea por el muelle con su farolito. @param {number} t @param {number} width */
+  #drawStrollers(t, width) {
+    const ctx = this.#ctx;
+    const range = width * 0.8;
+    this.#strollers.forEach(({ x, speed, coat, phase }, i) => {
+      const px = Math.round((((x + t * speed) % range) + range) % range);
+      const base = this.#shore - 3;
+      const step = Math.sin(t * 7 + phase) > 0;
+      const ahead = speed > 0 ? 1 : -1;
+      ctx.fillStyle = '#1b1522';
+      ctx.fillRect(px - 1, base - 2, 1, step ? 2 : 1);
+      ctx.fillRect(px + 1, base - 2, 1, step ? 1 : 2);
+      ctx.fillStyle = coat;
+      ctx.fillRect(px - 1, base - 6, 3, 4);
+      ctx.fillStyle = '#e9b48c';
+      ctx.fillRect(px - 1 + (ahead > 0 ? 1 : 0), base - 8, 2, 2);
+      ctx.fillStyle = '#2c2530';
+      ctx.fillRect(px - 1, base - 9, 3, 1);
+      ctx.fillStyle = LANTERNS[i % 5].lit[1];
+      ctx.fillRect(px + ahead * 3, base - 5, 2, 2);
+    });
+  }
+
+  /** @param {number} t */
+  #drawReleased(t) {
+    for (const lantern of this.#released) {
+      lantern.y -= lantern.vy;
+      this.#ctx.drawImage(lantern.sprite, Math.round(lantern.x + Math.sin(t * 0.7 + lantern.sway) * 5), Math.round(lantern.y));
+    }
+    this.#released = this.#released.filter(({ y }) => y > -16);
+  }
+
+  /** Un pez que salta. @param {number} t @param {number} width @param {number} height */
+  #drawFish(t, width, height) {
+    const cycle = t % 7;
+    const seed = Math.floor(t / 7);
+    const x0 = width * (0.2 + ((seed * 0.29) % 0.6));
+    const y0 = this.#shore + (height - this.#shore) * (0.35 + ((seed * 0.13) % 0.4));
+    const ctx = this.#ctx;
+    if (cycle < 0.9) {
+      const x = Math.round(x0 + cycle * 16);
+      const y = Math.round(y0 - Math.sin((cycle / 0.9) * Math.PI) * 13);
+      ctx.fillStyle = '#d7ece4';
+      ctx.fillRect(x, y, 5, 2);
+      ctx.fillStyle = '#7fb0b3';
+      ctx.fillRect(x, y + 1, 5, 1);
+      ctx.fillRect(x - 2, y - 1, 2, 1);
+      ctx.fillRect(x - 2, y + 2, 2, 1);
+    }
+    for (const [at, dx] of [[0, 0], [0.9, 16]]) {
+      const age = cycle - at;
+      if (age < 0 || age > 0.8) continue;
+      const radius = Math.round(2 + age * 9);
+      ctx.fillStyle = '#9fd0ca';
+      ctx.fillRect(Math.round(x0 + dx - radius), Math.round(y0 + 2), Math.max(1, radius >> 1), 1);
+      ctx.fillRect(Math.round(x0 + dx + radius - (radius >> 1)), Math.round(y0 + 2), Math.max(1, radius >> 1), 1);
+    }
+  }
+
+  /** @param {number} width @param {number} height */
+  #drawFlash(width, height) {
+    if (this.#flash.power < 0.01) return;
+    this.#ctx.globalAlpha = this.#flash.power;
+    this.#ctx.fillStyle = this.#flash.color;
+    this.#ctx.fillRect(0, 0, width, height);
+    this.#ctx.globalAlpha = 1;
+    this.#flash.power *= 0.86;
+  }
+
+  /** @param {number} t @param {number} width @param {number} height */
+  #drawRain(t, width, height) {
+    this.#rain += ((this.#raining ? 1 : 0) - this.#rain) * 0.04;
+    if (this.#rain < 0.02) return;
+    const ctx = this.#ctx;
+    ctx.fillStyle = `rgba(9, 20, 32, ${0.42 * this.#rain})`;
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = '#7fa3b0';
+    ctx.globalAlpha = 0.55;
+    const drops = Math.round(width * 0.7 * this.#rain);
+    for (let i = 0; i < drops; i++) {
+      const y = (i * 53 + t * (190 + (i % 5) * 22)) % height;
+      const x = (i * 37 - y * 0.18 + width * 2) % width;
+      ctx.fillRect(Math.round(x), Math.round(y), 1, 4 + (i % 3));
+    }
+    ctx.globalAlpha = 1;
   }
 
   /** @param {number} t */

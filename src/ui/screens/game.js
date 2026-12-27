@@ -7,17 +7,20 @@
  */
 import { avatar, button, confirmDialog, describe, icon, iconButton, lantern, openDialog, toast } from '../components.js';
 import { play, vibrate } from '../../audio/audio.js';
+import { COLOR_COUNT, colorOf, TILE_COUNT } from '../../core/tiles.js';
 import { profile, updateProfile } from '../../session/profile.js';
 import { openCallSheet, presentCall } from '../call.js';
 import { h, wait } from '../dom.js';
-import { capture, flyFrom, settle } from '../motion.js';
+import { compareTile, hurry, revealTile, sortTile } from '../choreography.js';
+import { openLog } from '../log.js';
+import { capture } from '../motion.js';
 import { Notes } from '../notes.js';
 import { compactRack, rackElement } from '../rack.js';
 import { openRules } from '../rules.js';
 import { openSettings } from '../settings.js';
 import { COLOR_NAMES, EMOTES, LINKS } from '../strings.js';
 
-const BEAT_MS = 620;
+const BEAT_MS = 260;
 const BUBBLE_MS = 2000;
 /** Con más de esta cantidad de novedades en espera, se muestra directo el estado final. */
 const MAX_BACKLOG = 3;
@@ -30,7 +33,6 @@ export class GameScreen {
   /** @type {{ snapshot: Snapshot, events: GameEvent[] }[]} */ #queue = [];
   /** @type {Snapshot} */ #shown;
   /** Farol destapado con el que se va a preguntar. @type {number|null} */ #selected = null;
-  /** Última pregunta de la mesa. @type {Extract<GameEvent, { type: 'sort'|'compare' }>|null} */ #lastClue = null;
   /** @type {Closable|null} */ #pauseDialog = null;
   /** @type {Closable|null} */ #callSheet = null;
   /** @type {Closable|null} */ #results = null;
@@ -39,7 +41,7 @@ export class GameScreen {
   #presenting = false;
   #disposed = false;
 
-  #turn = h('div', { class: 'turn', role: 'status' });
+  #turn = h('button', { class: 'turn', type: 'button', onclick: () => openLog(this.#shown) });
   #rivals = h('div', { class: 'rivals' });
   #supply = h('div', { class: 'supply', role: 'group', 'aria-label': 'Reserva' });
   #pool = h('div', { class: 'pool', role: 'group', 'aria-label': 'Faroles destapados' });
@@ -61,16 +63,21 @@ export class GameScreen {
       h('header', { class: 'topbar' },
         iconButton('pause', 'Pausa', () => session.setPaused(true)),
         this.#turn,
-        session.role === 'solo'
-          ? iconButton('help', 'Reglas', () => openRules())
-          : iconButton('chat', 'Reaccionar', () => this.#openEmotes())),
+        h('span', { class: 'topbar-end' },
+          session.role !== 'solo' && iconButton('chat', 'Reaccionar', () => this.#openEmotes()),
+          iconButton('log', 'Bitácora', () => openLog(this.#shown)))),
       this.#link, this.#rivals,
       h('div', { class: 'table' }, this.#supply, this.#prompt, this.#pool),
-      this.#rack, this.#notes.element,
-      h('footer', { class: 'dock' }, this.#callButton,
-        iconButton('eraser', 'Borrar mis marcas', () => this.#confirmErase())));
+      h('div', { class: 'deck' }, this.#rack, this.#notes.element,
+        h('footer', { class: 'dock' }, this.#callButton,
+          iconButton('eraser', 'Borrar mis marcas', () => this.#confirmErase()))));
 
-    session.on('game', (update) => { this.#queue.push(update); this.#drain(); });
+    session.on('game', (update) => {
+      this.#queue.push(update);
+      // Si la novedad es mía, lo que se esté mostrando no debe hacerme esperar.
+      if (update.events.some((event) => 'seat' in event && event.type !== 'turn' && event.seat === this.#view.me)) hurry();
+      this.#drain();
+    });
     session.on('emote', ({ seat, emote }) => this.#say(seat, EMOTES[emote] ?? '', 'emote'));
     session.on('link', (link) => {
       this.#link.hidden = link === 'online';
@@ -84,6 +91,7 @@ export class GameScreen {
 
   dispose() {
     this.#disposed = true;
+    this.#app.scene.setWeather('calm');
     document.removeEventListener('visibilitychange', this.#pauseWhenHidden);
     this.#pauseDialog?.close();
     this.#callSheet?.close();
@@ -92,6 +100,15 @@ export class GameScreen {
 
   get #view() { return this.#shown.view; }
   get #myRack() { return this.#view.racks[this.#view.me]; }
+  /** Último farol destapado, mientras siga en la mesa. */
+  get #newest() {
+    const reveal = this.#view.log.findLast((entry) => entry.type === 'reveal');
+    return reveal && this.#view.pool.includes(reveal.tile) ? reveal.tile : null;
+  }
+
+  /** Última pregunta de la mesa. */
+  get #lastClue() { return this.#view.log.findLast((entry) => entry.type === 'sort' || entry.type === 'compare') ?? null; }
+
   get #myTurn() { return this.#view.turn === this.#view.me && this.#myRack.status === 'playing' && this.#view.phase !== 'over'; }
 
   /* ---------- Llegada de novedades ---------- */
@@ -106,13 +123,14 @@ export class GameScreen {
     this.#presenting = false;
   }
 
-  /** @param {{ snapshot: Snapshot, events: GameEvent[] }} update @param {boolean} hurry */
-  async #present({ snapshot, events }, hurry) {
+  /** @param {{ snapshot: Snapshot, events: GameEvent[] }} update @param {boolean} hurried */
+  async #present({ snapshot, events }, hurried) {
     const isNewGame = snapshot.view.id !== this.#view.id;
     if (isNewGame) {
       this.#results?.close();
       this.#callSheet?.close();
       this.#selected = null;
+      this.#app.scene.setWeather('calm');
     }
     const call = events.find((event) => event.type === 'call');
     if (call) {
@@ -123,50 +141,55 @@ export class GameScreen {
     }
     const clue = events.find((event) => event.type === 'sort' || event.type === 'compare' || event.type === 'reveal');
     const before = capture(this.element);
-    if (isNewGame) this.#lastClue = null;
-    if (clue && clue.type !== 'reveal') this.#lastClue = clue;
     const wasMyTurn = this.#myTurn && !isNewGame;
     this.#shown = snapshot;
     if (this.#selected !== null && !this.#view.pool.includes(this.#selected)) this.#selected = null;
     this.#render();
     this.#syncPause();
-    if (clue) this.#animate(clue, before);
-    if (this.#myTurn && !wasMyTurn && !this.#shown.pausedBy) {
-      play('turn');
-      vibrate(25);
-    }
-    if (clue && !hurry) await wait(BEAT_MS);
+    if (clue && !hurried) await this.#animate(clue, before);
+    if (this.#disposed) return;
+    if (this.#myTurn && !wasMyTurn && !this.#shown.pausedBy) this.#announceTurn();
+    if (clue && !hurried) await wait(BEAT_MS);
     if (events.some((event) => event.type === 'over') || (this.#view.phase === 'over' && !this.#results)) this.#showResults();
   }
 
   /** @param {Extract<GameEvent, { type: 'reveal'|'sort'|'compare' }>} event @param {Map<string, DOMRect>} before */
-  #animate(event, before) {
-    const mine = event.seat === this.#view.me;
+  async #animate(event, before) {
+    const { tile, seat } = event;
+    const mine = seat === this.#view.me;
     if (event.type === 'reveal') {
-      settle(this.#pool, before);
-      const target = this.#pool.querySelector(`[data-key="t${event.tile}"]`);
-      const source = this.#supply.querySelector(`[data-color="${(event.tile - 1) % 5}"] .lantern`);
-      if (target && source) flyFrom(target, source.getBoundingClientRect(), 560, true);
-      play('reveal');
+      const target = this.#query(this.#pool, `[data-key="t${tile}"]`);
+      const source = this.#query(this.#supply, `[data-color="${colorOf(tile)}"] .lantern`);
+      this.#app.scene.release(colorOf(tile));
+      if (target && source) await revealTile({ tile, source, target, stage: this.#pool });
       return;
     }
-    settle(this.element, before);
+    const from = before.get(`t${tile}`);
+    const board = mine ? this.#rack : this.#query(this.#rivals, `[data-seat="${seat}"]`);
+    const piece = board && this.#query(board, `[data-key="t${tile}"]`);
+    const target = /** @type {HTMLElement|null} */ (piece?.closest('.comparison') ?? piece);
+    if (!from || !board || !target) return;
+    const owned = /** @type {HTMLElement[]} */ ([...board.querySelectorAll(mine ? '.slot > .lantern, .slot-button > .lantern' : '.mini-slot > .lantern')]);
     if (event.type === 'sort') {
-      play('sort');
-      if (!mine) return;
-      this.#say(event.neighbor, '¡Va aquí!');
-      this.#flash(`[data-notch="${event.notch}"]`);
+      await sortTile({ tile, from, target, neighbors: owned, notch: event.notch });
+      if (mine) this.#say(event.neighbor, '¡Va aquí!');
     } else {
-      play(event.match ? 'yes' : 'no');
-      if (!mine) return;
-      this.#say(event.neighbor, event.match ? 'Sí, iguales' : 'No');
-      this.#flash(`[data-slot="${event.slot}"]`);
+      await compareTile({ tile, from, own: owned[event.slot], target, match: event.match });
+      if (mine) this.#say(event.neighbor, event.match ? 'Sí, iguales' : 'No');
     }
   }
 
-  /** @param {string} selector */
-  #flash(selector) {
-    this.#rack.querySelector(selector)?.classList.add('flash');
+  /** @param {ParentNode} root @param {string} selector @returns {HTMLElement|null} */
+  #query(root, selector) { return root.querySelector(selector); }
+
+  /** Cinta que cruza la mesa: imposible no darse cuenta. */
+  #announceTurn() {
+    play('turn');
+    vibrate([25, 50, 25]);
+    this.element.querySelector('.ribbon')?.remove();
+    const ribbon = h('div', { class: 'ribbon', 'aria-hidden': 'true' }, h('span', null, '¡Tu turno!'));
+    ribbon.addEventListener('animationend', (event) => { if (event.target === ribbon) ribbon.remove(); });
+    this.element.append(ribbon);
   }
 
   /** @param {number} seat @param {string} text @param {string} [kind] */
@@ -190,6 +213,7 @@ export class GameScreen {
     this.#renderRack();
     this.#renderPrompt();
     this.#renderTurn();
+    this.element.classList.toggle('my-turn', this.#myTurn);
     this.#callButton.disabled = this.#myRack.status !== 'playing' || this.#view.phase === 'over';
   }
 
@@ -198,7 +222,10 @@ export class GameScreen {
     const player = players[this.#view.turn];
     const bubble = this.#turn.querySelector('.bubble');
     this.#turn.classList.toggle('mine', this.#myTurn);
-    this.#turn.replaceChildren(avatar(player.avatar, 'small'), h('span', { class: 'turn-text' }, h('b', null, this.#myTurn ? 'Tu turno' : player.name), h('small', null, this.#hint())));
+    const step = this.#view.phase === 'reveal' ? 0 : 1;
+    this.#turn.replaceChildren(avatar(player.avatar, 'small'),
+      h('span', { class: 'turn-text' }, h('b', null, this.#myTurn ? 'Tu turno' : player.name), h('small', null, this.#hint())),
+      h('span', { class: 'steps', 'aria-hidden': 'true' }, [0, 1].map((i) => h('i', { class: i === step ? 'now' : i < step ? 'done' : '' }))));
     if (bubble) this.#turn.append(bubble);
   }
 
@@ -231,14 +258,16 @@ export class GameScreen {
     const asking = this.#myTurn && phase === 'clue' && !this.#session.busy;
     this.#supply.classList.toggle('ready', revealing);
     this.#pool.classList.toggle('ready', asking);
+    const perColor = TILE_COUNT / COLOR_COUNT - this.#view.racks.length - 1;
+    const newest = this.#newest;
     this.#supply.replaceChildren(...supply.map((left, color) => h('button', {
       type: 'button', class: 'stack-button', 'data-color': color, disabled: !revealing || left === 0,
       'aria-label': `Destapar ${COLOR_NAMES[color]}, quedan ${left}`, onclick: () => this.#act({ type: 'reveal', color }),
-    }, lantern({ color }), h('b', null, left))));
+    }, lantern({ color }), h('b', null, left), h('span', { class: 'pips', 'aria-hidden': 'true' }, Array.from({ length: perColor }, (_, i) => h('i', { class: i < left ? 'on' : '' }))))));
     this.#pool.replaceChildren(...pool.map((tile) => h('button', {
-      type: 'button', class: `pool-button${tile === this.#selected ? ' selected' : ''}`, disabled: !asking,
+      type: 'button', class: `pool-button${tile === this.#selected ? ' selected' : ''}${tile === newest ? ' newest' : ''}`, disabled: !asking,
       'aria-label': describe((tile - 1) % 5, tile), 'aria-pressed': String(tile === this.#selected), onclick: () => this.#select(tile),
-    }, lantern({ tile, key: `t${tile}` }))));
+    }, tile === newest && h('i', { class: 'halo' }), lantern({ tile, key: `t${tile}` }))));
   }
 
   #renderRack() {
@@ -278,7 +307,7 @@ export class GameScreen {
     if (phase === 'over') return 'Fin';
     if (this.#myRack.status === 'out') return 'Estás fuera';
     if (phase === 'final') return this.#myTurn ? 'Sin pistas: ¡canta!' : 'Sin pistas: canta';
-    if (!this.#myTurn) return phase === 'reveal' ? this.#lastClueText() ?? 'Destapando…' : 'Preguntando…';
+    if (!this.#myTurn) return phase === 'reveal' ? this.#lastClueText() ?? 'Destapando…' : `Destapó ${this.#newest ?? ''}`;
     if (this.#session.busy) return 'Enviando…';
     if (phase === 'reveal') return 'Destapa un color';
     return this.#selected === null ? 'Elige un farol' : 'Ordena o compara';
@@ -308,6 +337,7 @@ export class GameScreen {
   /** @param {Action} action */
   #act(action) {
     vibrate(12);
+    this.element.querySelector('.ribbon')?.remove();
     if (this.#session.act(action)) {
       play('error');
       if (action.type === 'call') toast('No llegó. Canta otra vez');
@@ -372,9 +402,13 @@ export class GameScreen {
     const winner = /** @type {number} */ (view.winner);
     const won = winner === view.me;
     this.#callSheet?.close();
+    this.element.classList.add('ended');
     if (won) {
-      this.#app.scene.celebrate();
+      this.#app.scene.celebrate(10);
+      this.#app.scene.releaseMany(26);
       play('win');
+    } else {
+      this.#app.scene.setWeather('rain');
     }
     if (this.#session.role === 'solo') updateProfile({ games: profile.games + 1, wins: profile.wins + Number(won) });
 
@@ -383,8 +417,8 @@ export class GameScreen {
     this.#results = openDialog({
       class: 'results', dismissible: false,
       body: [
-        h('div', { class: 'winner' }, icon('crown', '#ffcf5c'), avatar(players[winner].avatar, 'big')),
-        h('h2', null, won ? '¡Ganaste!' : `Ganó ${players[winner].name}`),
+        h('div', { class: 'winner' }, icon('crown', '#ffcf5c'), avatar(players[winner].avatar, 'big', 'happy')),
+        h('h2', { class: won ? 'won' : '' }, won ? '¡Ganaste!' : `Ganó ${players[winner].name}`),
         h('ul', { class: 'final-racks' }, order.map((seat) => h('li', { class: view.racks[seat].status },
           avatar(players[seat].avatar, 'small'), h('span', { class: 'rival-tiles' }, view.racks[seat].slots.map(({ color, tile }) => lantern({ color, tile })))))),
         role === 'solo' && h('p', { class: 'hint' }, `Victorias: ${profile.wins} de ${profile.games}`),
@@ -394,7 +428,10 @@ export class GameScreen {
         role !== 'guest' && button('Revancha', () => this.#session.rematch(), { tone: 'gold', wide: true, icon: 'play' }),
         button(role === 'solo' ? 'Inicio' : 'Dejar la sala', () => (role === 'solo' ? this.#app.goHome() : this.#app.leaveRoom()), { wide: true, icon: 'back' }),
       ].filter((action) => action !== false),
-      onClose: () => { this.#results = null; },
+      onClose: () => {
+        this.#results = null;
+        this.element.classList.remove('ended');
+      },
     });
   }
 }

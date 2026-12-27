@@ -22,6 +22,7 @@
  * @property {number} turnCount
  * @property {Phase} phase
  * @property {number|null} winner
+ * @property {LogEntry[]} log   Todo lo que la mesa ha visto, en orden.
  *
  * @typedef {{ type: 'reveal', color: number }
  *   | { type: 'sort', tile: Tile }
@@ -34,6 +35,8 @@
  *   | { type: 'call', seat: number, numbers: Tile[], hits: boolean[], success: boolean }
  *   | { type: 'turn', seat: number }
  *   | { type: 'over', winner: number }} GameEvent
+ *
+ * @typedef {Extract<GameEvent, { type: 'reveal'|'sort'|'compare'|'call' }>} LogEntry
  *
  * @typedef {{ color: number, tile: Tile|null }} Slot  `tile` es null si no puedes verlo.
  *
@@ -53,6 +56,7 @@
  * @property {number} turnCount
  * @property {Phase} phase
  * @property {number|null} winner
+ * @property {LogEntry[]} log
  *
  * @typedef {0|1|2} BotLevel
  *

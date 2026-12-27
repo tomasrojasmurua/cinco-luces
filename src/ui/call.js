@@ -3,6 +3,7 @@ import { play, vibrate } from '../audio/audio.js';
 import { colorOf, tilesOfColor } from '../core/tiles.js';
 import { avatar, button, describe, lantern, openDialog } from './components.js';
 import { h, wait } from './dom.js';
+import { burst, smoke } from './fx.js';
 
 /** Al elegir se avanza al farol siguiente: un doble toque no debe elegir también ese. */
 const DOUBLE_TAP_MS = 250;
@@ -62,6 +63,9 @@ export function openCallSheet(view, notes, onCall) {
   return dialog;
 }
 
+/** La espera crece con cada farol: el último es el que más cuesta mirar. */
+const SUSPENSE_MS = [520, 560, 640, 780, 1050];
+
 /**
  * Muestra a toda la mesa el canto, luz por luz. Tocar la pantalla lo acelera.
  * @param {import('../core/types.js').Player} player
@@ -70,24 +74,41 @@ export function openCallSheet(view, notes, onCall) {
 export async function presentCall(player, { numbers, hits, success }) {
   const lights = numbers.map((tile) => lantern({ color: colorOf(tile) }));
   const verdict = h('p', { class: 'verdict', role: 'status' }, ' ');
+  const face = h('div', { class: 'caller-face' }, avatar(player.avatar, 'big'));
   const dialog = openDialog({
     class: 'showdown', dismissible: false,
-    body: [avatar(player.avatar, 'big'), h('p', { class: 'caller' }, player.name), h('h2', null, '¡Cinco luces!'), h('div', { class: 'showdown-lights' }, lights), verdict],
+    body: [face, h('p', { class: 'caller' }, player.name), h('h2', null, '¡Cinco luces!'), h('div', { class: 'showdown-lights' }, lights), verdict],
   });
   let pace = 1;
   dialog.element.addEventListener('pointerdown', () => { pace = 0.25; });
   play('call');
   vibrate([30, 40, 30]);
-  await wait(1000 * pace);
+  await wait(1100 * pace);
   for (const [i, tile] of numbers.entries()) {
-    const face = lantern({ tile, class: hits[i] ? 'hit' : 'miss' });
-    lights[i].replaceWith(face);
-    play(hits[i] ? 'light' : 'no', i * 2);
-    await wait(480 * pace);
+    lights[i].classList.add('charging');
+    play('charge', i * 2);
+    await wait(SUSPENSE_MS[i] * pace);
+    const shown = lantern({ tile, class: hits[i] ? 'hit' : 'miss' });
+    lights[i].replaceWith(shown);
+    if (hits[i]) {
+      play('light', i * 2);
+      vibrate(20);
+      burst(shown.getBoundingClientRect(), colorOf(tile), 30, 1.3);
+    } else {
+      play('no');
+      vibrate(90);
+      smoke(shown.getBoundingClientRect());
+    }
+    await wait(170 * pace);
   }
-  verdict.textContent = success ? '¡Las cinco!' : 'Fallo. Queda fuera.';
+  await wait(250 * pace);
+  verdict.textContent = success ? '¡Las cinco!' : 'Falló. Queda fuera';
+  verdict.classList.add(success ? 'good' : 'bad');
+  dialog.element.classList.add(success ? 'success' : 'failure');
+  face.replaceChildren(avatar(player.avatar, 'big', success ? 'happy' : 'closed'));
+  if (success) for (const light of dialog.element.querySelectorAll('.hit')) burst(light.getBoundingClientRect(), Number(light.getAttribute('data-color')), 24, 1.9);
   play(success ? 'win' : 'fail');
   vibrate(success ? [40, 40, 120] : 160);
-  await wait(1500 * pace);
+  await wait(1900 * pace);
   dialog.close();
 }

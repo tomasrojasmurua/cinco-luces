@@ -1,12 +1,16 @@
 import { installFrames } from './art/frames.js';
 import { Scene } from './art/scene.js';
 import { unlockAudio } from './audio/audio.js';
+import { installTextures } from './art/textures.js';
 import { App } from './ui/app.js';
+import { startBlinking } from './ui/components.js';
 
 /** @template {HTMLElement} T @param {string} id @returns {T} */
 const byId = (id) => /** @type {T} */ (document.getElementById(id));
 
 installFrames();
+installTextures();
+startBlinking();
 addEventListener('pointerdown', unlockAudio);
 addEventListener('keydown', unlockAudio);
 

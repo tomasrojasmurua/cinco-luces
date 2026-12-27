@@ -56,6 +56,17 @@ test('comparar responde solo si coinciden las chispas', () => {
   }
 });
 
+test('el historial guarda lo visto por la mesa, en orden', () => {
+  let s = createGame(2, 8);
+  const tile = s.pool[0];
+  s = applyAction(s, s.turn, { type: 'reveal', color: 1 }).state;
+  s = applyAction(s, s.turn, { type: 'sort', tile }).state;
+  assert.deepEqual(viewFor(s, 0).log.map((e) => e.type), ['reveal', 'sort']);
+  delete s.log; // partida guardada por una versión anterior
+  assert.deepEqual(viewFor(s, 0).log, []);
+  assert.equal(applyAction(s, s.turn, { type: 'reveal', color: 0 }).state.log.length, 1);
+});
+
 test('se puede cantar fuera de turno y acertar gana al instante', () => {
   const g = createGame(3, 9);
   const other = (g.turn + 1) % 3;

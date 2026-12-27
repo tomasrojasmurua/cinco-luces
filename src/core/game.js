@@ -61,6 +61,7 @@ export function createGame(playerCount, seed) {
     turnCount: 1,
     phase: 'reveal',
     winner: null,
+    log: [],
   };
 }
 
@@ -75,6 +76,14 @@ export const notchFor = (hand, tile) => hand.filter((own) => own < tile).length;
  * @returns {{ state: GameState, events: GameEvent[] }}
  */
 export function applyAction(previous, seat, action) {
+  const result = resolveAction(previous, seat, action);
+  const seen = result.events.filter((event) => event.type !== 'turn' && event.type !== 'over');
+  result.state.log = [...(previous.log ?? []), ...seen]; // una partida guardada antigua no lo trae
+  return result;
+}
+
+/** @param {GameState} previous @param {number} seat @param {Action} action @returns {{ state: GameState, events: GameEvent[] }} */
+function resolveAction(previous, seat, action) {
   rule(previous.phase !== 'over', 'game-over');
   rule(ACTION_TYPES.includes(action?.type), 'unknown-action');
   const state = structuredClone(previous);
@@ -191,5 +200,6 @@ export function viewFor(state, seat) {
     turnCount: state.turnCount,
     phase: state.phase,
     winner: state.winner,
+    log: state.log ?? [],
   });
 }

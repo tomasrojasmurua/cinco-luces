@@ -25,6 +25,7 @@ export function unlockAudio() {
   music = new GainNode(ctx, { gain: 0 });
   effects.connect(ctx.destination);
   music.connect(ctx.destination);
+  startSea();
   applyVolume();
   scheduleMusic();
   document.addEventListener('visibilitychange', () => (document.hidden ? ctx?.suspend() : ctx?.resume())?.catch(() => {}));
@@ -55,6 +56,10 @@ const EFFECTS = {
   mark: [[64, 0, 0.04, 'square', 0.18]],
   select: [[72, 0, 0.07, 'triangle', 0.8], [79, 0.05, 0.09, 'triangle', 0.8]],
   reveal: [[67, 0, 0.08, 'square', 0.25], [71, 0.06, 0.08, 'square', 0.25], [74, 0.12, 0.16, 'triangle', 0.8]],
+  draw: [[55, 0, 0.1, 'triangle', 0.6], [60, 0.07, 0.1, 'triangle', 0.6], [64, 0.14, 0.12, 'triangle', 0.7]],
+  whoosh: [[84, 0, 0.05, 'sine', 0.35], [79, 0.04, 0.07, 'sine', 0.3], [74, 0.09, 0.09, 'sine', 0.25]],
+  tick: [[69, 0, 0.06, 'triangle', 0.7]],
+  charge: [[57, 0, 0.5, 'triangle', 0.6], [58, 0.12, 0.4, 'triangle', 0.4]],
   sort: [[60, 0, 0.09, 'triangle', 0.9], [67, 0.08, 0.14, 'triangle', 0.9]],
   yes: [[76, 0, 0.1, 'triangle', 0.9], [83, 0.09, 0.22, 'triangle', 0.9]],
   no: [[62, 0, 0.12, 'triangle', 0.9], [57, 0.1, 0.22, 'triangle', 0.9]],
@@ -101,4 +106,21 @@ function scheduleMusic() {
     start += BEAT * 8;
     bar += 1;
   }, 400);
+}
+
+/** Oleaje: ruido filtrado que sube y baja lentamente. */
+function startSea() {
+  if (!ctx) return;
+  const noise = new AudioBuffer({ length: ctx.sampleRate * 3, sampleRate: ctx.sampleRate });
+  const data = noise.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const source = new AudioBufferSourceNode(ctx, { buffer: noise, loop: true });
+  const filter = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 420 });
+  const swell = new GainNode(ctx, { gain: 0.5 });
+  const tide = new OscillatorNode(ctx, { frequency: 0.11 });
+  const depth = new GainNode(ctx, { gain: 0.35 });
+  tide.connect(depth).connect(swell.gain);
+  source.connect(filter).connect(swell).connect(music);
+  source.start();
+  tide.start();
 }

@@ -16,7 +16,7 @@ export function rackElement(rack, { onPick, pencil } = {}) {
   const slot = (index) => {
     const { color, tile } = rack.slots[index];
     const guess = tile === null ? pencil?.(color) ?? null : null;
-    const face = lantern({ tile, color });
+    const face = lantern({ tile, color, class: guess !== null ? 'aglow' : '' });
     if (guess !== null) face.append(h('b', { class: 'pencil' }, guess));
     return h('div', { class: 'slot', 'data-slot': index },
       onPick ? h('button', { type: 'button', class: 'slot-button', 'aria-label': `Comparar con tu farol ${index + 1}`, onclick: () => onPick(index) }, face, h('span', { class: 'ask' }, '=?')) : face,

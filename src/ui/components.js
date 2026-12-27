@@ -40,9 +40,22 @@ export function lantern({ tile = null, color = tile === null ? 0 : colorOf(tile)
   }, h('img', { src: tile === null ? lanternBack(color) : lanternFront(tile), alt: describe(color, tile), draggable: false }));
 }
 
-/** @param {number} index @param {string} [extra] */
-export const avatar = (index, extra = '') =>
-  h('img', { class: `avatar ${extra}`, src: avatarUrl(index), alt: avatarName(index), draggable: false });
+/** @param {number} index @param {string} [extra] @param {import('../art/avatars.js').Mood} [mood] */
+export const avatar = (index, extra = '', mood = 'open') => h('img', {
+  class: `avatar ${extra}`, src: avatarUrl(index, mood), alt: avatarName(index), draggable: false, 'data-face': mood === 'open' ? index : null,
+});
+
+/** De vez en cuando alguien pestañea. */
+export function startBlinking() {
+  setInterval(() => {
+    const faces = /** @type {HTMLImageElement[]} */ ([...document.querySelectorAll('img[data-face]')]);
+    const face = faces[Math.floor(Math.random() * faces.length)];
+    if (!face || document.hidden) return;
+    const index = Number(face.dataset.face);
+    face.src = avatarUrl(index, 'closed');
+    setTimeout(() => { face.src = avatarUrl(index); }, 140);
+  }, 900);
+}
 
 /** Cabecera con botón para volver. @param {string} title @param {() => void} onBack */
 export const header = (title, onBack) => h('header', { class: 'header' },

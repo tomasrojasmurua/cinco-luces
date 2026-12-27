@@ -20,6 +20,7 @@ No hay que compilar ni instalar nada.
   - **Ordenar:** el farol se ubica en tu fila, entre los que corresponde.
   - **Comparar:** sabes si tiene las mismas chispas que uno tuyo.
 - La libreta es manual: cada quien tacha los números que van saliendo.
+- La bitácora cuenta la partida jugada por jugada, solo con lo que ya vio toda la mesa.
 - Puedes **cantar** en cualquier momento, incluso fuera de turno, una sola vez. Si aciertas, ganas. Si fallas, quedas fuera.
 - Si solo queda una persona sin fallar, gana.
 

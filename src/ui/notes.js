@@ -10,6 +10,7 @@ import { h } from './dom.js';
 export class Notes {
   /** @type {Map<number, HTMLElement>} */ #cells = new Map();
   /** @type {Set<number>} */ #crossed = new Set();
+  /** Cuántos quedan sin tachar en cada color. */ #counts = Array.from({ length: COLOR_COUNT }, () => h('b', { class: 'notes-count' }));
   #gameId = '';
   /** @type {boolean|null} */ #brush = null;
   /** @type {() => void} */ #onChange;
@@ -21,6 +22,7 @@ export class Notes {
       Array.from({ length: COLOR_COUNT }, (_, color) => [
         h('img', { class: 'notes-emblem', src: emblem(color), alt: '' }),
         ...tilesOfColor(color).map((tile) => this.#cell(tile, color)),
+        this.#counts[color],
       ]).flat());
     this.element.addEventListener('pointerdown', (event) => this.#start(event));
     this.element.addEventListener('pointermove', (event) => this.#paintAt(event));
@@ -110,6 +112,12 @@ export class Notes {
   }
 
   #render() {
+    this.#counts.forEach((count, color) => {
+      const left = tilesOfColor(color).filter((tile) => !this.isCrossed(tile)).length;
+      count.textContent = String(left);
+      count.classList.toggle('few', left <= 3);
+      count.setAttribute('aria-label', `quedan ${left}`);
+    });
     for (const [tile, cell] of this.#cells) {
       const crossed = this.isCrossed(tile);
       cell.classList.toggle('crossed', crossed);
