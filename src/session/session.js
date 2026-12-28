@@ -14,7 +14,7 @@
  * @property {Lobby} lobby
  * @property {{ seat: number, emote: number }} emote
  * @property {'online'|'connecting'|'waiting-host'} link
- * @property {'full'|'started'|'closed'|'kicked'|'taken-over'} ended
+ * @property {'full'|'started'|'version'|'closed'|'kicked'|'taken-over'} ended
  */
 import { Emitter } from './emitter.js';
 

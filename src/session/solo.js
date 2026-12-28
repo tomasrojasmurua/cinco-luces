@@ -26,6 +26,7 @@ export class SoloSession extends Session {
     super();
     const onChange = (/** @type {GameEvent[]} */ events) => this.#publish(events);
     this.#table = saved ? new Table(saved, onChange) : Table.deal(players, onChange);
+    this.#listen();
     this.snapshot = this.#table.snapshotFor(ME);
     this.#persist();
   }
@@ -36,10 +37,21 @@ export class SoloSession extends Session {
   /** @param {boolean} paused */
   setPaused(paused) { this.#table.setPaused(paused ? this.#table.players[ME].name : null); }
 
+  /** @param {number} emote */
+  sendEmote(emote) {
+    this.emit('emote', { seat: ME, emote });
+    this.#table.hear(ME, emote);
+  }
+
+  #listen() {
+    this.#table.onTalk = (seat, emote) => this.emit('emote', { seat, emote });
+  }
+
   rematch() {
     const { players } = this.#table;
     this.#table.close();
     this.#table = Table.deal(players, (events) => this.#publish(events));
+    this.#listen();
     this.#publish([]);
   }
 

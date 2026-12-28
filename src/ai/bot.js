@@ -60,6 +60,7 @@ function chooseReveal(view, hands) {
 
 /** Jugada de turno. @param {GameView} view @param {BotLevel} level @param {Rng} rng @returns {Action} */
 export function chooseMove(view, level, rng) {
+  if (view.phase === 'mark') return { type: 'pass' };
   const hands = possibleHands(view);
   const blunders = rng() < PROFILES[level].blunder;
   if (view.phase === 'reveal') {

@@ -11,14 +11,17 @@
  */
 import { applyAction, createGame, RuleError, viewFor } from '../core/game.js';
 import { randomSeed } from '../core/rng.js';
+import { banter, reply } from '../ai/banter.js';
 import { callDelay, chooseCall, chooseMove } from '../ai/bot.js';
 
 const TICK_MS = 200;
-const THINKING_MS = { reveal: 1500, clue: 1900 };
+const THINKING_MS = { reveal: 1500, clue: 1900, mark: 2200 };
 
 export class Table {
   /** @type {ReturnType<typeof setInterval>|undefined} */ #timer;
   /** @type {(events: GameEvent[]) => void} */ #onChange;
+  /** Un bot comenta algo. @type {(seat: number, emote: number) => void} */ onTalk = () => {};
+  /** @type {Set<ReturnType<typeof setTimeout>>} */ #talks = new Set();
   /** Tiempo que cada asiento lleva listo para cantar. @type {number[]} */ #ready = [];
   /** Tiempo que lleva pensando quien tiene el turno. */ #thinking = 0;
   /** Cantos ya calculados para el estado actual. @type {Map<number, Action|null>} */ #calls = new Map();
@@ -56,6 +59,7 @@ export class Table {
       this.#thinking = 0;
       this.#calls.clear();
       this.#onChange(events);
+      this.#speak(banter(events, this.players));
       return null;
     } catch (error) {
       if (error instanceof RuleError) return error.code;
@@ -78,7 +82,23 @@ export class Table {
     this.#onChange([]);
   }
 
+  /** Alguien dijo algo: quizás un bot conteste. @param {number} seat @param {number} emote */
+  hear(seat, emote) {
+    this.#speak(reply(seat, emote, this.players));
+  }
+
+  /** @param {import('../ai/banter.js').Line|null} line */
+  #speak(line) {
+    if (!line) return;
+    const timer = setTimeout(() => {
+      this.#talks.delete(timer);
+      if (!this.pausedBy) this.onTalk(line.seat, line.emote);
+    }, line.delay);
+    this.#talks.add(timer);
+  }
+
   close() {
+    for (const timer of this.#talks) clearTimeout(timer);
     clearInterval(this.#timer);
   }
 
@@ -108,7 +128,7 @@ export class Table {
       const call = chooseCall(viewFor(this.state, turn), 1, Math.random);
       if (call) this.act(turn, call);
     }
-    if (phase !== 'reveal' && phase !== 'clue') return;
+    if (phase !== 'reveal' && phase !== 'clue' && phase !== 'mark') return;
     this.#thinking += TICK_MS;
     if (this.#thinking >= THINKING_MS[phase]) {
       this.act(turn, chooseMove(viewFor(this.state, turn), player.level ?? 1, Math.random));

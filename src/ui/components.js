@@ -57,6 +57,9 @@ export function startBlinking() {
   }, 900);
 }
 
+/** @param {number} amount */
+export const coins = (amount) => h('span', { class: 'coins', 'aria-label': `${amount} monedas` }, icon('coin', '#ffcf5c'), h('b', null, amount));
+
 /** Cabecera con botón para volver. @param {string} title @param {() => void} onBack */
 export const header = (title, onBack) => h('header', { class: 'header' },
   iconButton('back', 'Volver', onBack), h('h1', null, title), h('span', { class: 'icon-button ghost' }));

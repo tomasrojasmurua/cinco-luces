@@ -19,10 +19,19 @@ No hay que compilar ni instalar nada.
 - En tu turno **destapas** un farol y luego **preguntas** con uno de los que están a la vista:
   - **Ordenar:** el farol se ubica en tu fila, entre los que corresponde.
   - **Comparar:** sabes si tiene las mismas chispas que uno tuyo.
+- Después tachas con calma y tocas **Pasar turno**. Nadie juega hasta entonces, y el resto ve que sigues tachando.
 - La libreta es manual: cada quien tacha los números que van saliendo.
 - La bitácora cuenta la partida jugada por jugada, solo con lo que ya vio toda la mesa.
 - Puedes **cantar** en cualquier momento, incluso fuera de turno, una sola vez. Si aciertas, ganas. Si fallas, quedas fuera.
 - Si solo queda una persona sin fallar, gana.
+
+## Paisajes y monedas
+
+Hay seis paisajes animados. Dos vienen abiertos y cuatro se compran con monedas. Cada uno cambia los materiales de la mesa, la música y los sonidos de fondo, y cada persona ve el suyo.
+
+- Solo dan monedas las victorias: 10 de base, 5 por rival, 10 más por cada rival humano y hasta 15 por la dificultad de la IA.
+- Las monedas y los paisajes se guardan en el teléfono.
+- Para agregar un paisaje: un archivo en `src/art/landscapes` y su entrada en `index.js`.
 
 ## Cómo funciona el online
 

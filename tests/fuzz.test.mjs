@@ -32,6 +32,7 @@ test('miles de jugadas al azar, válidas y absurdas, nunca rompen la partida', (
       let action;
       if (rng() < 0.01) action = { type: 'call', numbers: [1, 2, 3, 4, 5] };
       else if (state.phase === 'reveal') action = { type: 'reveal', color: pick(state.supply.flatMap((s, c) => (s.length ? [c] : []))) };
+      else if (state.phase === 'mark') action = { type: 'pass' };
       else action = rng() < 0.5 ? { type: 'sort', tile: pick(state.pool) } : { type: 'compare', tile: pick(state.pool), slot: Math.floor(rng() * 5) };
       state = applyAction(state, state.turn, action).state;
       check(state);

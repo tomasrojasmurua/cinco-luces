@@ -2,7 +2,8 @@ import { logoLantern, logoTop } from '../../art/logo.js';
 import { savedSeat } from '../../session/guest.js';
 import { savedRoom } from '../../session/host.js';
 import { savedSolo } from '../../session/solo.js';
-import { button } from '../components.js';
+import { profile } from '../../session/profile.js';
+import { button, coins } from '../components.js';
 import { h } from '../dom.js';
 import { openRules } from '../rules.js';
 import { openSettings } from '../settings.js';
@@ -17,6 +18,7 @@ export function homeScreen(app) {
   const room = savedRoom();
   const seat = savedSeat();
   return h('section', { class: 'screen home' },
+    h('div', { class: 'home-purse' }, coins(profile.coins)),
     logo(),
     h('nav', { class: 'menu' },
       room && button(`Volver a sala ${room.code}`, () => app.resumeRoom(room), { tone: 'gold', wide: true, icon: 'play' }),
@@ -24,7 +26,8 @@ export function homeScreen(app) {
       savedSolo() && button('Continuar', () => app.resumeSolo(), { tone: 'gold', wide: true, icon: 'play' }),
       button('Con amigos', () => app.goOnline(), { tone: 'coral', wide: true, icon: 'people' }),
       button('Contra la IA', () => app.goSolo(), { wide: true, icon: 'bot' }),
-      h('div', { class: 'row' },
+      h('div', { class: 'row shortcuts' },
+        button('Paisajes', () => app.goGallery(), { icon: 'mountain' }),
         button('Reglas', () => openRules(), { icon: 'help' }),
         button('Ajustes', () => openSettings(), { icon: 'gear' }))));
 }

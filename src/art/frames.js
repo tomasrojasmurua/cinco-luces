@@ -1,5 +1,5 @@
 /** Marcos de interfaz de nueve cortes. Se publican como variables CSS para usarlos en border-image. */
-import { INK } from './palette.js';
+import { INK, mix } from './palette.js';
 import { Pixels } from './pixels.js';
 
 const SIZE = 24;
@@ -10,14 +10,11 @@ const SCALE = 4;
  * @typedef {{ edge: string, light: string, fill: string, shade: string, rivet?: string, lift?: number }} FrameStyle
  */
 
-/** @type {Record<string, FrameStyle>} */
+/** Marcos que no cambian con el paisaje. @type {Record<string, FrameStyle>} */
 const STYLES = {
-  panel: { edge: '#c98d3e', light: '#1d5060', fill: '#123644', shade: '#0b2531', rivet: '#ffe28a' },
   paper: { edge: '#8a5a3c', light: '#fff8e2', fill: '#f5e3bd', shade: '#d8b98a' },
   gold: { edge: INK, light: '#ffe89a', fill: '#ffc044', shade: '#d9782c', lift: 3 },
   'gold-down': { edge: INK, light: '#ffc044', fill: '#f0a636', shade: '#c4662a' },
-  teal: { edge: INK, light: '#5cb8b2', fill: '#2b8488', shade: '#175560', lift: 3 },
-  'teal-down': { edge: INK, light: '#2b8488', fill: '#23727a', shade: '#134652' },
   coral: { edge: INK, light: '#ff9d80', fill: '#ee5a4a', shade: '#a82f3f', lift: 3 },
   'coral-down': { edge: INK, light: '#ee5a4a', fill: '#d64a43', shade: '#8f2739' },
 };
@@ -43,8 +40,19 @@ function drawFrame({ edge, light, fill, shade, rivet, lift = 1 }) {
   return art;
 }
 
-export function installFrames() {
+/** @param {import('./landscapes/index.js').Theme} theme */
+export function installFrames({ panel, button, slat, veil }) {
   const root = document.documentElement.style;
-  for (const [name, style] of Object.entries(STYLES)) root.setProperty(`--frame-${name}`, `url(${drawFrame(style).toURL(SCALE)})`);
+  const themed = {
+    panel: { ...panel, rivet: '#ffe28a' },
+    teal: { edge: INK, ...button, lift: 3 },
+    'teal-down': { edge: INK, light: button.fill, fill: mix(button.fill, button.shade, 0.35), shade: button.shade },
+  };
+  root.setProperty('--panel', panel.fill);
+  root.setProperty('--panel-dark', panel.shade);
+  root.setProperty('--panel-light', panel.light);
+  root.setProperty('--slat-light', slat[0]);
+  veil.forEach((color, i) => root.setProperty(`--veil-${i}`, color));
+  for (const [name, style] of Object.entries({ ...STYLES, ...themed })) root.setProperty(`--frame-${name}`, `url(${drawFrame(style).toURL(SCALE)})`);
   root.setProperty('--frame-slice', String(FRAME_SLICE * SCALE));
 }

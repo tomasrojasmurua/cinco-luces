@@ -79,11 +79,12 @@ function scribble(seed) {
   return art;
 }
 
-export function installTextures() {
+/** @param {import('./landscapes/index.js').Theme} theme */
+export function installTextures({ deck, slat }) {
   const root = document.documentElement.style;
   const publish = (/** @type {string} */ name, /** @type {Pixels} */ art) => root.setProperty(`--tex-${name}`, `url(${art.toURL(3)})`);
-  publish('deck', planks(['#5a4048', '#46323c', '#3a2932', '#22171f'], 96, 13, 4));
-  publish('slat', planks(['#2f6470', '#1d4b58', '#163d4a', '#0d2935'], 80, 12, 3));
+  publish('deck', planks(deck, 96, 13, 4));
+  publish('slat', planks(slat, 80, 12, 3));
   publish('beam', planks(['#ffd98a', '#d9983f', '#a8692f', '#5b3323'], 64, 8, 1));
   publish('paper', paper());
   publish('rope', rope());

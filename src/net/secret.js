@@ -19,7 +19,7 @@ export async function deriveSecret(code) {
   const bits = new Uint8Array(await crypto.subtle.deriveBits(
     { name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode('cinco-luces/v1'), iterations: ITERATIONS }, base, 384));
   const key = await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']);
-  const topic = `cincoluces/1/${Array.from(bits.slice(32), (b) => b.toString(16).padStart(2, '0')).join('')}`;
+  const topic = `cincoluces/2/${Array.from(bits.slice(32), (b) => b.toString(16).padStart(2, '0')).join('')}`;
 
   return {
     topic,

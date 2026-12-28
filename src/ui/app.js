@@ -8,6 +8,7 @@ import { tab } from '../session/storage.js';
 import { confirmDialog, toast } from './components.js';
 import { openRules } from './rules.js';
 import { GameScreen } from './screens/game.js';
+import { galleryScreen } from './screens/gallery.js';
 import { homeScreen } from './screens/home.js';
 import { lobbyScreen } from './screens/lobby.js';
 import { onlineScreen } from './screens/online.js';
@@ -49,6 +50,10 @@ export class App {
   goSolo() {
     this.#show(soloScreen(this));
     if (!profile.seenRules) openRules();
+  }
+
+  goGallery() {
+    this.#show(galleryScreen(this));
   }
 
   goOnline() {

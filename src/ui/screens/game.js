@@ -6,9 +6,11 @@
  * @typedef {import('../../core/types.js').Action} Action
  */
 import { avatar, button, confirmDialog, describe, icon, iconButton, lantern, openDialog, toast } from '../components.js';
+import { stickerUrl } from '../../art/stickers.js';
 import { play, vibrate } from '../../audio/audio.js';
 import { COLOR_COUNT, colorOf, TILE_COUNT } from '../../core/tiles.js';
 import { profile, updateProfile } from '../../session/profile.js';
+import { collect, prizeFor } from '../../session/rewards.js';
 import { openCallSheet, presentCall } from '../call.js';
 import { h, wait } from '../dom.js';
 import { compareTile, revealTile, setTempo, sortTile } from '../choreography.js';
@@ -18,13 +20,21 @@ import { Notes } from '../notes.js';
 import { compactRack, rackElement } from '../rack.js';
 import { openRules } from '../rules.js';
 import { openSettings } from '../settings.js';
-import { COLOR_NAMES, EMOTES, LINKS } from '../strings.js';
+import { openEmotes } from '../emote-sheet.js';
+import { readEmote } from '../../core/emotes.js';
+import { COLOR_NAMES, LINKS } from '../strings.js';
 
 const BEAT_MS = 260;
 const BUBBLE_MS = 2000;
 const EMOTE_PAUSE_MS = 1000;
 /** Si alguien se distrae en su turno, se le recuerda. Pensar es parte del juego: sin apuro. */
-const NUDGE_MS = 25000;
+/** Sin tocar nada este rato, se recuerda el turno. */
+const IDLE_MS = 30000;
+const MAX_NUDGES = 3;
+const ACTIVITY = ['pointerdown', 'pointerup', 'pointermove', 'keydown'];
+/** Si tocó la pantalla hace menos que esto, está ocupada en algo. */
+const BUSY_MS = 2500;
+const TOUCH_REST_MS = 400;
 /** Con más de esta cantidad de novedades en espera, se muestra directo el estado final. */
 const MAX_BACKLOG = 3;
 
@@ -44,8 +54,11 @@ export class GameScreen {
   /** Contra la IA, dejar la app no regala turnos. */
   #pauseWhenHidden = () => { if (document.hidden && this.#session.role === 'solo') this.#session.setPaused(true); };
   /** @type {ReturnType<typeof setTimeout>|undefined} */ #nudge;
+  /** Recordatorios dados en este turno. */ #nudges = 0;
+  /** Último toque en la pantalla. */ #lastTouch = -Infinity;
   #lastEmote = -EMOTE_PAUSE_MS;
   #presenting = false;
+  /** Monedas ganadas en esta partida. */ #prize = 0;
   #disposed = false;
 
   #turn = h('button', { class: 'turn', type: 'button', 'aria-live': 'polite', onclick: () => openLog(this.#shown) });
@@ -56,6 +69,7 @@ export class GameScreen {
   #rack = h('div', { class: 'my-rack' });
   #link = h('div', { class: 'link', role: 'status', hidden: true });
   #callButton;
+  #passButton;
   /** @type {Notes} */ #notes;
 
   /** @param {import('../app.js').App} app @param {import('../../session/session.js').Session} session */
@@ -65,6 +79,8 @@ export class GameScreen {
     this.#shown = /** @type {Snapshot} */ (session.snapshot);
     this.#notes = new Notes({ onChange: () => this.#renderRack() });
     this.#callButton = button('¡Cinco luces!', () => this.#openCall(), { tone: 'coral', wide: true });
+    this.#passButton = button('Pasar turno', () => this.#act({ type: 'pass' }), { tone: 'gold', wide: true, icon: 'next' });
+    this.#passButton.classList.add('pass-button');
     const resultButton = button('Ver resultado', () => this.#setReviewing(false, true), { tone: 'gold', wide: true, icon: 'crown' });
     resultButton.classList.add('result-button');
 
@@ -73,12 +89,12 @@ export class GameScreen {
         iconButton('pause', 'Pausa', () => session.setPaused(true)),
         this.#turn,
         h('span', { class: 'topbar-end' },
-          session.role !== 'solo' && iconButton('chat', 'Reaccionar', () => this.#openEmotes()),
+          iconButton('chat', 'Decir algo', () => openEmotes((emote) => this.#sendEmote(emote))),
           iconButton('log', 'Bitácora', () => openLog(this.#shown)))),
       this.#link, this.#rivals,
       h('div', { class: 'table' }, this.#supply, this.#prompt, this.#pool),
       h('div', { class: 'deck' }, this.#rack, this.#notes.element,
-        h('footer', { class: 'dock' }, this.#callButton, resultButton,
+        h('footer', { class: 'dock' }, this.#passButton, this.#callButton, resultButton,
           iconButton('eraser', 'Borrar mis marcas', () => this.#confirmErase()))));
 
     session.on('game', (update) => {
@@ -90,12 +106,13 @@ export class GameScreen {
       }
       this.#drain();
     });
-    session.on('emote', ({ seat, emote }) => this.#say(seat, EMOTES[emote] ?? '', 'emote'));
+    session.on('emote', ({ seat, emote }) => this.#showEmote(seat, emote));
     session.on('link', (link) => {
       this.#link.hidden = link === 'online';
       this.#link.textContent = LINKS[link];
     });
     document.addEventListener('visibilitychange', this.#pauseWhenHidden);
+    for (const name of ACTIVITY) document.addEventListener(name, this.#noteTouch, { passive: true });
     this.#app.scene.showWater(false);
     this.#render();
     this.#syncPause();
@@ -108,6 +125,7 @@ export class GameScreen {
     this.#app.scene.setWeather('calm');
     this.#app.scene.showWater(true);
     document.removeEventListener('visibilitychange', this.#pauseWhenHidden);
+    for (const name of ACTIVITY) document.removeEventListener(name, this.#noteTouch);
     this.#pauseDialog?.close();
     this.#callSheet?.close();
     this.#results?.close();
@@ -148,6 +166,7 @@ export class GameScreen {
       this.#callSheet?.close();
       this.#selected = null;
       this.#settled = false;
+      this.#prize = 0;
       this.#setReviewing(false);
       this.#app.scene.setWeather('calm');
     }
@@ -201,18 +220,42 @@ export class GameScreen {
   /** @param {ParentNode} root @param {string} selector @returns {HTMLElement|null} */
   #query(root, selector) { return root.querySelector(selector); }
 
-  /** Cinta que cruza la mesa: imposible no darse cuenta. */
+  /** Cinta breve sobre la mesa. Si la persona ya está tocando algo, basta con el sonido y la barra dorada. */
   #announceTurn() {
     play('turn');
     vibrate([25, 50, 25]);
     this.element.querySelector('.ribbon')?.remove();
-    const ribbon = h('div', { class: 'ribbon', 'aria-hidden': 'true' }, h('span', null, '¡Tu turno!'), h('small', null, this.#hint()));
+    this.#nudges = 0;
+    this.#watchIdle();
+    if (performance.now() - this.#lastTouch < BUSY_MS) return;
+    const ribbon = h('div', { class: 'ribbon', 'aria-hidden': 'true' }, h('span', null, '¡Tu turno!'));
     ribbon.addEventListener('animationend', (event) => { if (event.target === ribbon) ribbon.remove(); });
     this.element.append(ribbon);
+  }
+
+  /** Cualquier toque cuenta como estar pensando: la espera parte de nuevo. */
+  #noteTouch = () => {
+    const now = performance.now();
+    if (now - this.#lastTouch < TOUCH_REST_MS) return; // al arrastrar llegan cientos por segundo
+    this.#lastTouch = now;
+    if (this.element.classList.contains('nudge')) this.element.classList.remove('nudge');
+    if (this.#myTurn) this.#watchIdle();
+  };
+
+  /** Recuerda el turno solo tras un rato sin tocar nada, y cada vez con menos insistencia. */
+  #watchIdle() {
     clearTimeout(this.#nudge);
+    if (this.#nudges >= MAX_NUDGES) return;
     this.#nudge = setTimeout(() => {
-      if (this.#myTurn && !this.#shown.pausedBy && !document.querySelector('dialog[open]')) this.#announceTurn();
-    }, NUDGE_MS);
+      if (!this.#myTurn || this.#shown.pausedBy || this.#disposed) return;
+      this.#nudges += 1;
+      play('tick', 7);
+      vibrate(20);
+      this.element.classList.remove('nudge');
+      void this.element.offsetWidth; // reinicia la animación
+      this.element.classList.add('nudge');
+      this.#watchIdle();
+    }, IDLE_MS * (this.#nudges + 1));
   }
 
   /** @param {number} seat @param {string} text @param {string} [kind] */
@@ -238,7 +281,15 @@ export class GameScreen {
     this.#renderPrompt();
     this.#renderTurn();
     this.element.classList.toggle('my-turn', this.#myTurn);
+    this.#renderPass();
     this.#callButton.disabled = this.#myRack.status !== 'playing' || this.#view.phase === 'over';
+  }
+
+  /** Con la pista en la mano, el único apuro es el propio: nadie juega hasta que pases. */
+  #renderPass() {
+    const marking = this.#myTurn && this.#view.phase === 'mark';
+    this.element.classList.toggle('marking', marking);
+    this.#passButton.disabled = !marking || this.#session.busy;
   }
 
   #renderTurn() {
@@ -247,10 +298,10 @@ export class GameScreen {
     const player = players[winner ?? this.#view.turn];
     const bubble = this.#turn.querySelector('.bubble');
     this.#turn.classList.toggle('mine', this.#myTurn);
-    const step = this.#view.phase === 'reveal' ? 0 : 1;
+    const step = { reveal: 0, clue: 1, mark: 2, final: 3, over: 3 }[this.#view.phase];
     this.#turn.replaceChildren(avatar(player.avatar, 'small'),
       h('span', { class: 'turn-text' }, h('b', null, winner === this.#view.me ? '¡Ganaste!' : winner !== null ? `Ganó ${player.name}` : this.#myTurn ? 'Tu turno' : player.name), h('small', null, this.#hint())),
-      h('span', { class: 'steps', 'aria-hidden': 'true' }, [0, 1].map((i) => h('i', { class: i === step ? 'now' : i < step ? 'done' : '' }))));
+      h('span', { class: 'steps', 'aria-hidden': 'true' }, [0, 1, 2].map((i) => h('i', { class: i === step ? 'now' : i < step ? 'done' : '' }))));
     if (bubble) this.#turn.append(bubble);
   }
 
@@ -316,14 +367,27 @@ export class GameScreen {
     const { phase, turn } = this.#view;
     const player = this.#shown.players[turn];
     if (phase === 'over') return [];
+    const absent = !this.#myTurn && player.online === false && !player.autopilot && this.#session.role === 'host';
+    if (phase === 'mark' && !absent) return [this.#markingNote()];
     if (this.#myTurn) {
       const tile = this.#selected;
       if (phase !== 'clue' || tile === null || this.#session.busy) return [];
       return [button('Ordenar', () => this.#act({ type: 'sort', tile }), { tone: 'gold', icon: 'sort' }), h('span', null, 'o compara', h('br'), 'con uno tuyo')];
     }
-    if (player.online !== false || player.autopilot || this.#session.role !== 'host') return [];
+    if (!absent) return [];
     const host = /** @type {import('../../session/host.js').HostSession} */ (this.#session);
     return [h('span', null, `${player.name} se fue`), button('Juega la IA', () => host.coverSeat(turn), { icon: 'bot' })];
+  }
+
+  /** Explica la espera a quien espera, y la calma a quien tacha. */
+  #markingNote() {
+    if (this.#myTurn) return h('span', { class: 'marking-note' }, h('b', null, 'Tacha con calma'), h('small', null, 'Nadie juega hasta que pases'));
+    const { racks, turn, me } = this.#view;
+    let next = turn;
+    do next = (next + 1) % racks.length; while (racks[next].status !== 'playing');
+    return h('span', { class: 'marking-note' }, icon('pencil', '#ffe28a'),
+      h('b', null, `${this.#shown.players[turn].name} está tachando`),
+      h('small', null, next === me ? 'Prepárate: sigues tú' : `Después juega ${this.#shown.players[next].name}`));
   }
 
   /** Qué está pasando, en pocas palabras. */
@@ -332,6 +396,7 @@ export class GameScreen {
     if (phase === 'over') return 'Así quedó la mesa';
     if (this.#myRack.status === 'out') return 'Estás fuera';
     if (phase === 'final') return this.#myTurn ? 'Sin pistas: ¡canta!' : 'Sin pistas: canta';
+    if (phase === 'mark') return this.#myTurn ? 'Tacha y pasa' : 'Está tachando…';
     if (!this.#myTurn) return phase === 'reveal' ? this.#lastClueText() ?? 'Destapando…' : `Destapó ${this.#newest ?? ''}`;
     if (this.#session.busy) return 'Enviando…';
     if (phase === 'reveal') return 'Destapa un color';
@@ -371,6 +436,7 @@ export class GameScreen {
       toast('No llegó. Canta otra vez');
       return;
     }
+    this.#watchIdle();
     if (!this.#session.busy) return;
     // Online: se bloquea el tablero hasta que quien aloja confirme.
     if (action.type !== 'call') this.#selected = null;
@@ -378,6 +444,7 @@ export class GameScreen {
     this.#renderRack();
     this.#renderPrompt();
     this.#renderTurn();
+    this.#renderPass();
   }
 
   #confirmErase() {
@@ -403,11 +470,18 @@ export class GameScreen {
     this.#session.sendEmote(emote);
   }
 
-  #openEmotes() {
-    const dialog = openDialog({
-      class: 'emotes', title: 'Di algo',
-      body: [h('div', { class: 'emote-grid' }, EMOTES.map((text, i) => button(text, () => { dialog.close(); this.#sendEmote(i); })))],
-    });
+  /** @param {number} seat @param {number} id */
+  #showEmote(seat, id) {
+    const emote = readEmote(id);
+    if (!emote) return;
+    if ('text' in emote) return this.#say(seat, emote.text, 'emote');
+    const anchor = seat === this.#view.me ? this.#turn : this.#rivals.querySelector(`[data-seat="${seat}"]`);
+    if (!anchor) return;
+    play('emote');
+    const rect = anchor.getBoundingClientRect();
+    const sticker = h('img', { class: 'sticker-pop', src: stickerUrl(emote.sticker), alt: '', style: `left:${rect.left + Math.min(rect.width / 2, 60)}px;top:${rect.top + rect.height / 2}px` });
+    sticker.addEventListener('animationend', () => sticker.remove());
+    document.body.append(sticker);
   }
 
   #syncPause() {
@@ -451,6 +525,8 @@ export class GameScreen {
     } else {
       this.#app.scene.setWeather('rain');
     }
+    const { view, players } = this.#shown;
+    if (won) this.#prize = collect(view.id, prizeFor(players, view.me));
     if (this.#session.role === 'solo') updateProfile({ games: profile.games + 1, wins: profile.wins + Number(won) });
   }
 
@@ -473,6 +549,7 @@ export class GameScreen {
         h('h2', { class: won ? 'won' : '' }, won ? '¡Ganaste!' : `Ganó ${players[winner].name}`),
         h('ul', { class: 'final-racks' }, order.map((seat) => h('li', { class: view.racks[seat].status },
           avatar(players[seat].avatar, 'small'), h('span', { class: 'rival-tiles' }, view.racks[seat].slots.map(({ color, tile }) => lantern({ color, tile })))))),
+        this.#prize > 0 && h('p', { class: 'prize' }, icon('coin', '#ffcf5c'), `+${this.#prize}`),
         role === 'solo' && h('p', { class: 'hint' }, `Victorias: ${profile.wins} de ${profile.games}`),
         role === 'guest' && h('p', { class: 'hint' }, `${players[0].name} puede dar la revancha`),
       ],

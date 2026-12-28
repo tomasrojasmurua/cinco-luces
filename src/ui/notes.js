@@ -1,11 +1,13 @@
 /** Libreta: los 60 números. Solo la persona los tacha, tocando o arrastrando: el juego nunca marca por ella. */
 import { play, vibrate } from '../audio/audio.js';
 import { COLOR_COUNT, colorOf, sparksOf, tilesOfColor } from '../core/tiles.js';
-import { emblem } from '../art/lantern.js';
 import { local } from '../session/storage.js';
 import { h } from './dom.js';
 
 /** @typedef {import('../core/types.js').GameView} GameView */
+
+/** La tipografía guarda dígitos angostos en la zona privada de Unicode. @param {number} tile */
+const narrow = (tile) => String(tile).replace(/\d/g, (digit) => String.fromCharCode(0xe000 + Number(digit)));
 
 export class Notes {
   /** @type {Map<number, HTMLElement>} */ #cells = new Map();
@@ -20,7 +22,6 @@ export class Notes {
     this.#onChange = onChange;
     this.element = h('div', { class: 'notes', role: 'group', 'aria-label': 'Libreta' },
       Array.from({ length: COLOR_COUNT }, (_, color) => [
-        h('img', { class: 'notes-emblem', src: emblem(color), alt: '' }),
         ...tilesOfColor(color).map((tile) => this.#cell(tile, color)),
         this.#counts[color],
       ]).flat());
@@ -75,7 +76,7 @@ export class Notes {
   /** @param {number} tile @param {number} color */
   #cell(tile, color) {
     const cell = h('button', { type: 'button', class: 'note', 'data-tile': tile, 'data-color': color },
-      h('b', null, tile), h('i', { 'data-sparks': sparksOf(tile) }));
+      h('b', null, narrow(tile)), h('i', { 'data-sparks': sparksOf(tile) }));
     this.#cells.set(tile, cell);
     return cell;
   }

@@ -52,6 +52,7 @@ export class HostSession extends Session {
     if (saved?.table) {
       this.#table = new Table({ ...saved.table, players: this.players }, (events) => this.#publish(events));
       this.snapshot = this.#table.snapshotFor(0);
+      this.#listen();
     }
     this.#channel = new Channel(me.id);
   }
@@ -144,6 +145,7 @@ export class HostSession extends Session {
   #deal() {
     this.#acks.clear();
     this.#table = Table.deal(this.players, (events) => this.#publish(events));
+    this.#listen();
     this.#publish([]);
   }
 
@@ -233,8 +235,13 @@ export class HostSession extends Session {
     });
   }
 
+  #listen() {
+    if (this.#table) this.#table.onTalk = (seat, emote) => this.#relayEmote(seat, emote);
+  }
+
   /** @param {number} seat @param {number} emote */
   #relayEmote(seat, emote) {
+    this.#table?.hear(seat, emote);
     this.#channel.send('emote', { seat, emote });
     this.emit('emote', { seat, emote });
   }

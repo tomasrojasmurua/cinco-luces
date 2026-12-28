@@ -25,7 +25,7 @@ export class RuleError extends Error {
   }
 }
 
-const ACTION_TYPES = ['reveal', 'sort', 'compare', 'call'];
+const ACTION_TYPES = ['reveal', 'sort', 'compare', 'pass', 'call'];
 
 /** @param {unknown} condition @param {string} code @returns {asserts condition} */
 function rule(condition, code) {
@@ -110,6 +110,12 @@ function resolveAction(previous, seat, action) {
     return { state, events };
   }
 
+  if (action.type === 'pass') {
+    rule(state.phase === 'mark', 'wrong-phase');
+    passTurn(state, events);
+    return { state, events };
+  }
+
   rule(state.phase === 'clue', 'wrong-phase');
   const index = state.pool.indexOf(action.tile);
   rule(index >= 0, 'tile-not-available');
@@ -129,7 +135,7 @@ function resolveAction(previous, seat, action) {
     events.push({ type: 'compare', seat, tile, slot: action.slot, match, neighbor });
   }
   state.pool.splice(index, 1);
-  passTurn(state, events);
+  state.phase = 'mark'; // el turno no avanza hasta que quien preguntó termine de tachar
   return { state, events };
 }
 

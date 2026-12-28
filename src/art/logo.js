@@ -60,7 +60,7 @@ export function logoLantern(index, lit) {
   const art = lanternBody(30, 38, index, lit);
   const rows = LETTERS[letter].split('/');
   rows.forEach((row, j) => [...row].forEach((cell, i) => {
-    if (cell === '#') art.rect(6 + i * 2, 8 + j * 2, 2, 2, lit ? INK : '#1b0f1c88');
+    if (cell === '#') art.rect(6 + i * 2, 8 + j * 2, 2, 2, lit ? INK : '#2c1b30');
   }));
   return art.toURL(3);
 }

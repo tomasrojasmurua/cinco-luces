@@ -3,7 +3,7 @@
  *
  * @typedef {number} Tile   Un farol se identifica por su número, de 1 a 60.
  * @typedef {'playing'|'out'|'won'} RackStatus
- * @typedef {'reveal'|'clue'|'final'|'over'} Phase
+ * @typedef {'reveal'|'clue'|'mark'|'final'|'over'} Phase  `mark`: ya preguntó y tacha con calma antes de pasar.
  *
  * @typedef {{ tile: Tile, match: boolean }} Comparison
  *
@@ -27,6 +27,7 @@
  * @typedef {{ type: 'reveal', color: number }
  *   | { type: 'sort', tile: Tile }
  *   | { type: 'compare', tile: Tile, slot: number }
+ *   | { type: 'pass' }
  *   | { type: 'call', numbers: Tile[] }} Action
  *
  * @typedef {{ type: 'reveal', seat: number, tile: Tile }

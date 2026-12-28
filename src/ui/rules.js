@@ -29,7 +29,7 @@ const CARDS = [
   },
   {
     title: '¡Cinco luces!',
-    text: 'Fíjate en cada número que sale y táchalo tú. ¿Los tienes? Canta, incluso fuera de turno, pero solo una vez.',
+    text: 'Tacha tú lo imposible y pasa el turno cuando termines. ¿Los tienes? Canta cuando quieras, pero solo una vez.',
     art: () => [8, 21, 35, 42, 59].map((tile) => lantern({ tile })),
   },
 ];

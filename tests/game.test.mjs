@@ -41,8 +41,14 @@ test('un turno es destapar y luego preguntar', () => {
   const { state, events } = applyAction(revealed, me, { type: 'sort', tile });
   assert.deepEqual(state.racks[me].sorted[notchFor(g.racks[me].tiles, tile)], [tile]);
   assert.equal(state.pool.length, 5);
-  assert.equal(state.turn, 1 - me);
-  assert.deepEqual(events.map((e) => e.type), ['sort', 'turn']);
+  assert.equal(state.turn, me, 'sigue siendo su turno mientras tacha');
+  assert.equal(state.phase, 'mark');
+  assert.deepEqual(events.map((e) => e.type), ['sort']);
+  assert.throws(() => applyAction(state, 1 - me, { type: 'reveal', color: 0 }), code('not-your-turn'));
+  const passed = applyAction(state, me, { type: 'pass' });
+  assert.equal(passed.state.turn, 1 - me);
+  assert.equal(passed.state.phase, 'reveal');
+  assert.throws(() => applyAction(passed.state, 1 - me, { type: 'pass' }), code('wrong-phase'));
   assert.equal(g.pool.length, 5, 'el estado original no cambia');
 });
 
@@ -62,6 +68,8 @@ test('el historial guarda lo visto por la mesa, en orden', () => {
   s = applyAction(s, s.turn, { type: 'reveal', color: 1 }).state;
   s = applyAction(s, s.turn, { type: 'sort', tile }).state;
   assert.deepEqual(viewFor(s, 0).log.map((e) => e.type), ['reveal', 'sort']);
+  s = applyAction(s, s.turn, { type: 'pass' }).state;
+  assert.equal(viewFor(s, 0).log.length, 2, 'pasar no ensucia el historial');
   delete s.log; // partida guardada por una versión anterior
   assert.deepEqual(viewFor(s, 0).log, []);
   assert.equal(applyAction(s, s.turn, { type: 'reveal', color: 0 }).state.log.length, 1);
@@ -86,6 +94,16 @@ test('fallar elimina, salta el turno y gana quien queda', () => {
   const second = applyAction(first, first.turn, { type: 'call', numbers: wrong }).state;
   assert.equal(second.phase, 'over');
   assert.equal(second.racks[second.winner].status, 'won');
+});
+
+test('quien falla mientras tacha cede el turno', () => {
+  let s = createGame(3, 4);
+  const me = s.turn;
+  s = applyAction(s, me, { type: 'reveal', color: 0 }).state;
+  s = applyAction(s, me, { type: 'sort', tile: s.pool[0] }).state;
+  s = applyAction(s, me, { type: 'call', numbers: [1, 2, 3, 4, 5] }).state;
+  assert.notEqual(s.turn, me);
+  assert.equal(s.phase, 'reveal');
 });
 
 test('cantar exige cinco números ascendentes', () => {
