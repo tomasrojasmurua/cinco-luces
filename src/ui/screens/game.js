@@ -23,6 +23,8 @@ import { COLOR_NAMES, EMOTES, LINKS } from '../strings.js';
 const BEAT_MS = 260;
 const BUBBLE_MS = 2000;
 const EMOTE_PAUSE_MS = 1000;
+/** Si alguien se distrae en su turno, se le recuerda. Pensar es parte del juego: sin apuro. */
+const NUDGE_MS = 25000;
 /** Con más de esta cantidad de novedades en espera, se muestra directo el estado final. */
 const MAX_BACKLOG = 3;
 
@@ -41,6 +43,7 @@ export class GameScreen {
   /** Se escondió el resultado para mirar la mesa. */ #reviewing = false;
   /** Contra la IA, dejar la app no regala turnos. */
   #pauseWhenHidden = () => { if (document.hidden && this.#session.role === 'solo') this.#session.setPaused(true); };
+  /** @type {ReturnType<typeof setTimeout>|undefined} */ #nudge;
   #lastEmote = -EMOTE_PAUSE_MS;
   #presenting = false;
   #disposed = false;
@@ -101,6 +104,7 @@ export class GameScreen {
 
   dispose() {
     this.#disposed = true;
+    clearTimeout(this.#nudge);
     this.#app.scene.setWeather('calm');
     this.#app.scene.showWater(true);
     document.removeEventListener('visibilitychange', this.#pauseWhenHidden);
@@ -202,9 +206,13 @@ export class GameScreen {
     play('turn');
     vibrate([25, 50, 25]);
     this.element.querySelector('.ribbon')?.remove();
-    const ribbon = h('div', { class: 'ribbon', 'aria-hidden': 'true' }, h('span', null, '¡Tu turno!'));
+    const ribbon = h('div', { class: 'ribbon', 'aria-hidden': 'true' }, h('span', null, '¡Tu turno!'), h('small', null, this.#hint()));
     ribbon.addEventListener('animationend', (event) => { if (event.target === ribbon) ribbon.remove(); });
     this.element.append(ribbon);
+    clearTimeout(this.#nudge);
+    this.#nudge = setTimeout(() => {
+      if (this.#myTurn && !this.#shown.pausedBy && !document.querySelector('dialog[open]')) this.#announceTurn();
+    }, NUDGE_MS);
   }
 
   /** @param {number} seat @param {string} text @param {string} [kind] */
@@ -355,6 +363,7 @@ export class GameScreen {
   #act(action) {
     vibrate(12);
     this.element.querySelector('.ribbon')?.remove();
+    clearTimeout(this.#nudge);
     if (this.#session.act(action)) {
       // Un toque de más mientras el tablero se actualiza no es un error de la persona.
       if (action.type !== 'call') return;

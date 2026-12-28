@@ -10,6 +10,7 @@
 .game.my-turn::after { opacity: 1; animation: breathe 1.6s steps(6) infinite alternate; }
 @keyframes breathe { from { opacity: .35; } to { opacity: .9; } }
 .ribbon { position: absolute; left: 0; right: 0; top: 40%; z-index: 12; pointer-events: none; display: grid; place-items: center; padding: 14px 0; font-size: 40px; color: var(--ink); background: linear-gradient(#ffe89a 4px, #ffc044 4px calc(100% - 6px), #d9782c calc(100% - 6px)); box-shadow: 0 0 0 4px var(--ink); animation: ribbon 1.15s both; }
+.ribbon small { font-size: 20px; line-height: 22px; }
 .ribbon span { animation: ribbon-text 1.15s both; }
 @keyframes ribbon { 0% { transform: scaleY(0); } 14%, 78% { transform: none; } 100% { transform: scaleY(0); } }
 @keyframes ribbon-text { 0% { transform: translateX(-70%); } 24% { transform: translateX(-3%); } 74% { transform: translateX(3%); } 100% { transform: translateX(70%); } }
@@ -79,8 +80,29 @@
 .pips .on { background: var(--tone); box-shadow: inset 0 1px 0 rgb(255 255 255 / .5); }
 .stack-button .lantern { --px: 1.25px; }
 .stack-button b { font-weight: 400; color: var(--cream); text-shadow: 2px 2px 0 var(--ink); }
-.supply.ready .stack-button:not(:disabled) { box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--gold); animation: hop-low .6s steps(3) infinite alternate; }
 .pool { gap: 4px; min-height: 66px; padding: 6px 0 2px; align-items: center; }
+/* Bandeja dorada: marca dónde toca jugar. Lo que no se puede tocar, se apaga. */
+.table { gap: 6px; }
+.supply, .pool { position: relative; }
+.supply::before, .pool::before { content: ""; position: absolute; inset: -3px -4px; z-index: -2; opacity: 0; transition: opacity .2s steps(4);
+  background: linear-gradient(rgb(255 226 138 / .62), rgb(255 150 40 / .5)); box-shadow: 0 0 0 3px var(--gold), 0 0 0 5px var(--ink), 0 0 26px 8px rgb(255 192 68 / .65); }
+.supply.ready::before, .pool.ready::before { opacity: 1; animation: tray .8s steps(5) infinite alternate; }
+.pool::before { inset: 0 -4px -3px; }
+@keyframes tray { from { opacity: .6; } }
+.stack-button { transition: filter .2s steps(3); }
+.supply:not(.ready) .stack-button { filter: brightness(.6) saturate(.65); }
+.supply.ready { z-index: 2; }
+.supply.ready .stack-button:not(:disabled) { background: linear-gradient(rgb(255 255 255 / .28), transparent 60%), var(--tone); box-shadow: 0 0 0 2px var(--ink), inset 0 2px 0 rgb(255 255 255 / .6), inset 0 -3px 0 rgb(27 15 28 / .35); }
+.supply.ready .stack-button:not(:disabled) .lantern { transform-origin: 50% 100%; animation: offer .75s steps(5) infinite alternate; }
+.supply.ready .stack-button:not(:disabled) .lantern img { filter: brightness(1.3); }
+.supply.ready .stack-button:nth-child(2) .lantern { animation-delay: -.15s !important; }
+.supply.ready .stack-button:nth-child(3) .lantern { animation-delay: -.3s !important; }
+.supply.ready .stack-button:nth-child(4) .lantern { animation-delay: -.45s !important; }
+.supply.ready .stack-button:nth-child(5) .lantern { animation-delay: -.6s !important; }
+.supply.ready .stack-button:active:not(:disabled) { translate: 0 2px; }
+.supply.ready .stack-button:not(:disabled) b { margin-left: 2px; }
+@keyframes offer { from { transform: translateX(-3px) scale(1.18); } to { transform: translate(-3px, -5px) scale(1.26); } }
+
 /* Cada farol cuelga de su tramo de cuerda. */
 .pool-button::before, .pool-button:first-child::after { content: ""; position: absolute; top: -3px; left: 50%; width: calc(100% + 4px); height: 10px; background: var(--tex-rope) 0 0 / 100% 100%; image-rendering: pixelated; z-index: -1; }
 .pool-button:first-child::after { left: auto; right: 50%; }
