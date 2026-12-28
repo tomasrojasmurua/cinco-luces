@@ -1,6 +1,7 @@
 /* El tablero cabe sin desplazarse en un teléfono común; en pantallas bajas se comprime. */
 [data-screen="game"]::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(rgb(6 18 28 / .55), rgb(6 18 28 / .3) 45%, rgb(6 18 28 / .55)); }
 .game {
+  --own: 2px; /* tamaño del píxel en los faroles de la mesa y los tuyos */
   height: 100vh; height: 100dvh; min-height: 548px; display: flex; flex-direction: column; justify-content: space-between; gap: 5px;
   padding: calc(4px + var(--safe-top)) 8px 0; overflow-x: clip; isolation: isolate;
 }
@@ -80,7 +81,7 @@
 .pips .on { background: var(--tone); box-shadow: inset 0 1px 0 rgb(255 255 255 / .5); }
 .stack-button .lantern { --px: 1.25px; }
 .stack-button b { font-weight: 400; color: var(--cream); text-shadow: 2px 2px 0 var(--ink); }
-.pool { gap: 4px; min-height: 66px; padding: 6px 0 2px; align-items: center; }
+.pool { gap: 4px; min-height: calc(28 * var(--own) + 10px); padding: 6px 0 2px; align-items: center; }
 /* Bandeja dorada: marca dónde toca jugar. Lo que no se puede tocar, se apaga. */
 .table { gap: 6px; }
 .supply, .pool { position: relative; }
@@ -116,7 +117,7 @@
 .halo { position: absolute; inset: 50% auto auto 50%; width: 96px; height: 96px; margin: -48px; z-index: -1; background: var(--tex-halo) 0 0 / 100% 100%; image-rendering: pixelated; animation: spin 9s steps(48) infinite; }
 @keyframes spin { to { rotate: 360deg; } }
 .pool-button.newest .lantern::after { content: ""; position: absolute; left: calc(50% - 7px); top: -8px; width: 14px; height: 8px; background: linear-gradient(var(--gold) 0 0) 0 0 / 14px 3px no-repeat, linear-gradient(var(--gold) 0 0) 3px 3px / 8px 3px no-repeat, linear-gradient(var(--gold) 0 0) 5px 6px / 4px 2px no-repeat; animation: hop .5s steps(3) infinite alternate; }
-.pool-button { position: relative; flex: 0 1 54px; display: grid; place-items: center; height: 60px; transition: translate .12s steps(3); }
+.pool-button { position: relative; flex: 0 1 54px; display: grid; place-items: center; height: calc(28 * var(--own) + 4px); transition: translate .12s steps(3); }
 .pool-button.selected, .pool.ready .pool-button.selected { translate: 0 -4px; background: var(--gold); box-shadow: 0 0 0 3px var(--ink); }
 @keyframes hop-low { to { transform: translateY(-2px); } }
 @keyframes beckon { from { filter: brightness(1); } to { filter: brightness(1.28); } }
@@ -128,9 +129,10 @@
 .prompting > .supply { visibility: hidden; }
 
 /* Atril */
-.rack { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr) 44px) minmax(0, 1fr); padding: 0 1px; min-height: 126px; align-items: start; }
+.rack { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr) calc(22 * var(--own, 2px))) minmax(0, 1fr); padding: 0 1px; min-height: calc(28 * var(--own, 2px) + 54px); align-items: start; }
 /* Regla de la fila: una flecha que se enciende de menor a mayor. */
-.plank { position: absolute; inset: 56px 0 auto; height: 24px; padding: 0 24px 0 9px; display: flex; align-items: center; gap: 10px; isolation: isolate; --tip: 16px; }
+.pool .lantern, .rack .lantern:not(.mini) { --px: var(--own, 2px); }
+.plank { position: absolute; inset: calc(28 * var(--own, 2px)) 0 auto; height: 24px; padding: 0 24px 0 9px; display: flex; align-items: center; gap: 10px; isolation: isolate; --tip: 16px; }
 .plank::before, .plank::after { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--ink); clip-path: polygon(0 3px, calc(100% - var(--tip)) 3px, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, calc(100% - var(--tip)) calc(100% - 3px), 0 calc(100% - 3px)); }
 .plank::after { inset: 2px 3px 2px 2px; background: linear-gradient(rgb(255 255 255 / .4) 3px 5px, transparent 5px calc(100% - 5px), rgb(27 15 28 / .28) calc(100% - 5px)), linear-gradient(90deg, #a85a34, #e08a34 35%, #ffc044 70%, #ffe28a); }
 .plank span { font-size: 20px; line-height: 20px; margin-top: -4px; color: var(--ink); }
@@ -140,9 +142,9 @@
 .flow::before { content: ""; position: absolute; inset: 0 0 0 -24px; animation: flow 1.8s steps(12) infinite;
   background: conic-gradient(from 225deg at 8px 50%, var(--ink) 90deg, transparent 0) 0 0 / 24px 8px; opacity: .55; }
 @keyframes flow { to { transform: translateX(24px); } }
-.less { position: absolute; top: 20px; left: 0; right: 0; text-align: center; font-weight: 400; font-size: 30px; line-height: 26px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink), -1px 0 0 var(--ink), 0 -1px 0 var(--ink); }
+.less { position: absolute; top: calc(10 * var(--own, 2px)); left: 0; right: 0; text-align: center; font-weight: 400; font-size: 30px; line-height: 26px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink), -1px 0 0 var(--ink), 0 -1px 0 var(--ink); }
 .slot, .notch { position: relative; display: grid; justify-items: center; align-content: start; }
-.notch { padding-top: 82px; }
+.notch { padding-top: calc(28 * var(--own, 2px) + 26px); }
 .stack { display: grid; justify-items: center; }
 .slot .stack { padding-top: 26px; }
 .stack > * + * { margin-top: -8px; }
@@ -158,16 +160,24 @@
 @keyframes flash { 50% { filter: brightness(1.9); } }
 
 /* Libreta: papel de verdad, tachado a mano. */
-.notes { display: grid; grid-template-columns: 18px repeat(12, minmax(0, 1fr)) 18px; gap: 2px; padding: 6px 3px 6px 4px; background: var(--tex-paper) 0 0 / 144px 144px; image-rendering: pixelated; box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px #c9a66b, 0 5px 0 rgb(27 15 28 / .5); touch-action: none; }
-.notes-emblem { width: 18px; height: 18px; align-self: center; margin-left: -1px; }
+.notes { --row: 30px; flex: 1 0 auto; max-height: 252px; margin: 0 -8px; display: grid; grid-template-columns: 16px repeat(12, minmax(0, 1fr)) 17px; grid-auto-rows: minmax(var(--row), 1fr); gap: 2px; padding: 5px 2px 5px 3px; background: var(--tex-paper) 0 0 / 144px 144px; image-rendering: pixelated; box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px #c9a66b, 0 5px 0 rgb(27 15 28 / .5); touch-action: none; }
+.notes-emblem { width: 16px; height: 16px; align-self: center; }
 .notes-count { align-self: center; justify-self: end; font-weight: 400; font-size: 15px; line-height: 16px; color: #8d6f5a; }
 .notes-count.few { color: #c4322f; }
-.note { position: relative; height: clamp(25px, 3.9dvh, 34px); display: grid; justify-items: center; align-content: center; gap: 1px; background: var(--tone); color: var(--ink); box-shadow: inset 0 -2px 0 rgb(27 15 28 / .35), inset 0 2px 0 rgb(255 255 255 / .45), 0 0 0 1px rgb(27 15 28 / .55); }
+.note { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; background: var(--tone); color: var(--ink); box-shadow: inset 0 -2px 0 rgb(27 15 28 / .35), inset 0 2px 0 rgb(255 255 255 / .45), 0 0 0 1px rgb(27 15 28 / .55); }
 .note b { font-weight: 400; line-height: 16px; height: 17px; margin-right: -2px; }
 .note i { width: 3px; height: 3px; background: currentColor; }
 .note [data-sparks="2"] { box-shadow: -3px 0 0 currentColor, 3px 0 0 currentColor; background: none; }
 .note [data-sparks="3"] { box-shadow: -6px 0 0 currentColor, 6px 0 0 currentColor; }
 .note:active { filter: brightness(1.2); }
+/* Con casillas altas, los números crecen hacia arriba: a lo ancho ya no hay más lugar. */
+@media (min-height: 641px) {
+  .note { gap: 3px; }
+  .note b { height: 22px; line-height: 16px; transform: scaleY(1.5); transform-origin: 50% 2px; }
+  .note i { width: 4px; height: 4px; }
+  .note [data-sparks="2"] { box-shadow: -4px 0 0 currentColor, 4px 0 0 currentColor; }
+  .note [data-sparks="3"] { box-shadow: -7px 0 0 currentColor, 7px 0 0 currentColor; }
+}
 .note.crossed { background: none; color: #967a55; box-shadow: none; }
 .note.crossed::after { content: ""; position: absolute; inset: 0 -1px; background: var(--tex-mark0) 0 0 / 100% 100%; animation: ink .16s steps(4); }
 .note.crossed:nth-child(3n)::after { background-image: var(--tex-mark1); }
@@ -265,7 +275,7 @@
 .final-racks .out .rival-tiles { filter: grayscale(.8) brightness(.6); }
 
 
-.my-rack { padding: 6px 0 0; margin-top: -60px; isolation: isolate; }
+.my-rack { padding: 6px 0 0; margin-top: calc(-28 * var(--own) - 4px); isolation: isolate; }
 /* Un farol ya deducido empieza a brillar por dentro. */
 .lantern.aglow::before { content: ""; position: absolute; inset: -26%; z-index: -1; background: radial-gradient(closest-side, var(--glow), transparent); animation: flicker 1.4s steps(5) infinite alternate; }
 .lantern.aglow > img { filter: brightness(1.35) saturate(1.15); }
@@ -273,9 +283,9 @@
 
 /* Muelle: todo lo que es tuyo descansa sobre estas tablas. */
 .deck {
-  position: relative; display: flex; flex-direction: column; gap: 5px; margin: 0 -8px; padding: 0 8px calc(6px + var(--safe-bottom));
+  position: relative; flex: 1 0 auto; display: flex; flex-direction: column; justify-content: space-between; gap: 5px; margin: 0 -8px; padding: 0 8px calc(6px + var(--safe-bottom));
   background: linear-gradient(rgb(20 10 20 / .1), rgb(20 10 20 / .5)), var(--tex-deck) 0 0 / 288px 156px;
-  background-origin: border-box; border-top: 60px solid transparent; background-clip: padding-box; image-rendering: pixelated;
+  background-origin: border-box; border-top: calc(28 * var(--own) + 4px) solid transparent; background-clip: padding-box; image-rendering: pixelated;
 }
 
 /* Pantallas bajas: se recorta aire, nunca controles. */
@@ -284,18 +294,29 @@
   .topbar { height: 38px; }
   .turn .avatar { width: 28px; height: 28px; }
   .my-rack { padding: 4px 0 0; }
-  .rack { min-height: 108px; }
-  .pool { min-height: 62px; padding: 4px 0 0; }
+  .pool { padding: 4px 0 0; }
   .stack-button { height: 40px; }
   .supply, .prompt { min-height: 44px; }
-  .note { height: 23px; }
-  .notes { gap: 1px 2px; padding: 4px 3px; }
+  .notes { --row: 27px; gap: 1px 2px; padding-block: 3px; }
   .deck { gap: 3px; padding-bottom: 4px; }
 }
 
-/* Tres rivales ocupan más alto: la libreta cede un poco. */
-.game:has([data-count="3"]) .note { height: clamp(23px, 3.5dvh, 34px); }
-.game:has([data-count="3"]) .rack { min-height: 108px; }
+/* En pantallas medianas y bajas, todo cede unos píxeles para que la libreta crezca. */
+@media (max-height: 760px) {
+  .game { --own: 1.6667px; }
+  .rivals { gap: 3px; }
+  .rival { padding-block: 2px; }
+  .rival-head .avatar { width: 24px; height: 24px; }
+  .rival-name { line-height: 14px; }
+  .mini-slot .token { margin-top: -3px; }
+  .mini-slot .token + .token { margin-top: 1px; }
+  .supply, .prompt { min-height: 44px; }
+  .stack-button { height: 42px; }
+  .plank { height: 22px; }
+  .notch { padding-top: calc(28 * var(--own) + 23px); }
+  .slot .stack { padding-top: 23px; }
+  .dock .button { min-height: 44px; }
+}
 
 @media (max-width: 380px) {
   .rivals[data-count="1"] .mini-rack { --px: 1.25px; --token: 15px; }
