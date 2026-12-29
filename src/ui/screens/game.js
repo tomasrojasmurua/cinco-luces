@@ -10,7 +10,7 @@ import { stickerUrl } from '../../art/stickers.js';
 import { play, vibrate } from '../../audio/audio.js';
 import { COLOR_COUNT, colorOf, TILE_COUNT } from '../../core/tiles.js';
 import { profile, updateProfile } from '../../session/profile.js';
-import { collect, prizeFor } from '../../session/rewards.js';
+import { collect, currentLandscape, prizeFor } from '../../session/rewards.js';
 import { openCallSheet, presentCall } from '../call.js';
 import { h, reducedMotion, wait } from '../dom.js';
 import { compareTile, revealTile, setTempo, sortTile } from '../choreography.js';
@@ -23,6 +23,7 @@ import { openSettings } from '../settings.js';
 import { openEmotes } from '../emote-sheet.js';
 import { readEmote } from '../../core/emotes.js';
 import { COLOR_NAMES, LINKS } from '../strings.js';
+import { clearTable, setTable, welcome } from '../vista.js';
 
 const BEAT_MS = 260;
 const BUBBLE_MS = 2000;
@@ -50,6 +51,7 @@ export class GameScreen {
   /** @type {Closable|null} */ #callSheet = null;
   /** @type {Closable|null} */ #results = null;
   /** Ya se celebró y se contó el final de esta partida. */ #settled = false;
+  /** El paisaje ya festejó esta victoria. */ #celebrated = false;
   /** Se escondió el resultado para mirar la mesa. */ #reviewing = false;
   /** Contra la IA, dejar la app no regala turnos. */
   #pauseWhenHidden = () => { if (document.hidden && this.#session.role === 'solo') this.#session.setPaused(true); };
@@ -125,6 +127,7 @@ export class GameScreen {
     this.#render();
     this.#syncPause();
     if (this.#shown.view.phase === 'over') this.#showResults();
+    else if (this.#untouched) this.#open();
   }
 
   dispose() {
@@ -152,7 +155,18 @@ export class GameScreen {
 
   get #myTurn() { return this.#view.turn === this.#view.me && this.#myRack.status === 'playing' && this.#view.phase !== 'over'; }
 
+  /** Nadie ha jugado todavía: es el momento de presentar el paisaje. */
+  get #untouched() { return this.#view.log.length === 0 && !this.#shown.pausedBy; }
+
   /* ---------- Llegada de novedades ---------- */
+
+  /** Muestra el paisaje antes que la mesa. Lo que pase mientras tanto espera en la cola. */
+  async #open() {
+    this.#presenting = true;
+    await welcome(this.element, currentLandscape());
+    this.#presenting = false;
+    if (!this.#disposed) this.#drain();
+  }
 
   async #drain() {
     if (this.#presenting) return;
@@ -174,6 +188,7 @@ export class GameScreen {
       this.#callSheet?.close();
       this.#selected = null;
       this.#settled = false;
+      this.#celebrated = false;
       this.#prize = 0;
       this.#setReviewing(false);
       this.#app.scene.setWeather('calm');
@@ -182,7 +197,8 @@ export class GameScreen {
     if (call) {
       // Un fallo ajeno no borra lo que estabas armando.
       if (call.success) this.#callSheet?.close();
-      await presentCall(snapshot.players[call.seat], call);
+      clearTable(this.element);
+      await presentCall(snapshot.players[call.seat], call, { mine: call.seat === snapshot.view.me, onTriumph: () => this.#celebrate() });
       if (this.#disposed) return;
     }
     const clue = events.find((event) => event.type === 'sort' || event.type === 'compare' || event.type === 'reveal');
@@ -192,6 +208,8 @@ export class GameScreen {
     if (this.#selected !== null && !this.#view.pool.includes(this.#selected)) this.#selected = null;
     this.#render();
     this.#syncPause();
+    if (call && this.#view.phase !== 'over') await setTable(this.element);
+    if (isNewGame && !hurried && this.#untouched) await welcome(this.element, currentLandscape());
     if (clue && !hurried) await this.#animate(clue, before);
     if (this.#disposed) return;
     if (this.#myTurn && !wasMyTurn && !this.#shown.pausedBy) this.#announceTurn();
@@ -544,14 +562,21 @@ export class GameScreen {
     else if (andShow) this.#showResults();
   }
 
+  /** Fuegos y faroles sobre el paisaje, una vez por partida. */
+  #celebrate() {
+    if (this.#celebrated) return;
+    this.#celebrated = true;
+    this.#app.scene.celebrate(10);
+    this.#app.scene.releaseMany(26);
+  }
+
   /** Celebración, clima y estadísticas: una sola vez por partida. @param {boolean} won */
   #settle(won) {
     if (this.#settled) return;
     this.#settled = true;
     if (won) {
-      this.#app.scene.celebrate(10);
-      this.#app.scene.releaseMany(26);
-      play('win');
+      if (!this.#celebrated) play('win');
+      this.#celebrate();
     } else {
       this.#app.scene.setWeather('rain');
     }
@@ -567,6 +592,7 @@ export class GameScreen {
     const won = winner === view.me;
     this.#callSheet?.close();
     this.element.classList.add('ended');
+    this.element.classList.remove('away');
     this.#app.scene.setCalm(false);
     this.#settle(won);
 

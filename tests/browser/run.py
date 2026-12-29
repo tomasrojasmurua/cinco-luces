@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from lib import CAPTURES, Lab
 
 # Las más largas primero, para que ninguna quede sola al final.
-TESTS = ['screens', 'screens_large', 'calls', 'network', 'looks', 'lobby', 'coins', 'notes', 'turns', 'gallery', 'offline', 'fallback', 'characters', 'audio']
+TESTS = ['screens', 'screens_large', 'calls', 'network', 'looks', 'lobby', 'coins', 'notes', 'turns', 'gallery', 'offline', 'fallback', 'characters', 'welcome', 'finale', 'audio']
 MEASURES = ['perf', 'paint']
 LIMIT_S = 300
 

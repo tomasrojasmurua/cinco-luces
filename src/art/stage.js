@@ -73,14 +73,20 @@ export class Stage {
   release(color) {
     if (this.#still) return;
     this.#flash = { color: LANTERNS[color].glow, power: 0.2 };
+    this.#lift(color);
+  }
+
+  /** @param {number} color */
+  #lift(color) {
     this.#released = [...this.#released, {
       x: this.width * (0.12 + Math.random() * 0.72), y: this.#landscape.shore - 6, vy: 0.2 + Math.random() * 0.2, sway: Math.random() * 6, sprite: skyLantern(color),
     }].slice(-40);
   }
 
-  /** Suelta un enjambre de faroles. @param {number} count */
+  /** Suelta un enjambre de faroles, sin teñir el paisaje. @param {number} count */
   releaseMany(count) {
-    for (let i = 0; i < count; i++) setTimeout(() => this.release(i % LANTERNS.length), i * 130);
+    if (this.#still) return;
+    for (let i = 0; i < count; i++) setTimeout(() => this.#lift(i % LANTERNS.length), i * 130);
   }
 
   /** Fuegos artificiales. @param {number} bursts */

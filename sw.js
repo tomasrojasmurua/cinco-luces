@@ -2,7 +2,7 @@
  * Guarda el juego completo en el teléfono: abre al instante, también sin internet.
  * VERSION y FILES los escribe `npm run stamp`; al cambiar, el navegador baja la versión nueva entera.
  */
-const VERSION = '98435c72ac';
+const VERSION = '84732f0b56';
 const FILES = [
   './assets/faces/ajolote-closed.png',
   './assets/faces/ajolote-happy.png',
@@ -155,6 +155,7 @@ const FILES = [
   './src/ui/settings.js',
   './src/ui/strings.js',
   './src/ui/theme.js',
+  './src/ui/vista.js',
   './src/ui/wakelock.js',
   './src/update.js',
 ];

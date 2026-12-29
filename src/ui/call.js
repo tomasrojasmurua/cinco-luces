@@ -66,28 +66,37 @@ export function openCallSheet(view, notes, onCall) {
 /** La espera crece con cada farol: el último es el que más cuesta mirar. */
 const SUSPENSE_MS = [520, 560, 640, 780, 1050];
 
+/** Cuánto queda el desenlace en pantalla. Tu victoria se saborea. */
+const FAREWELL_MS = 1900;
+const TRIUMPH_MS = 4200;
+
 /**
- * Muestra a toda la mesa el canto, luz por luz. Tocar la pantalla lo acelera.
+ * Muestra a toda la mesa el canto sobre el paisaje: cinco faroles apagados que se revelan de a uno.
+ * Tocar la pantalla lo acelera.
  * @param {import('../core/types.js').Player} player
  * @param {Extract<import('../core/types.js').GameEvent, { type: 'call' }>} event
+ * @param {{ mine: boolean, onTriumph: () => void }} options `onTriumph` se llama al ganar tú, para que lo celebre el paisaje.
  */
-export async function presentCall(player, { numbers, hits, success }) {
+export async function presentCall(player, { numbers, hits, success }, { mine, onTriumph }) {
   const lights = numbers.map((tile) => lantern({ color: colorOf(tile) }));
-  const verdict = h('p', { class: 'verdict', role: 'status' }, ' ');
-  const face = h('div', { class: 'caller-face' }, avatar(player.avatar, 'big'));
+  const caller = h('p', { class: 'caller' }, avatar(player.avatar), h('span', null, player.name));
+  const headline = h('h2', { role: 'status' }, '¡Cinco luces!');
   const dialog = openDialog({
     class: 'showdown', dismissible: false,
-    body: [face, h('p', { class: 'caller' }, player.name), h('h2', null, '¡Cinco luces!'), h('div', { class: 'showdown-lights' }, lights), verdict],
+    body: [h('div', { class: 'showdown-lights' }, lights), h('div', { class: 'showdown-words' }, caller, headline)],
   });
   let pace = 1;
-  dialog.element.addEventListener('pointerdown', () => { pace = 0.25; });
+  /** Adelanta la espera en curso. */
+  let hurry = () => {};
+  const pause = (/** @type {number} */ ms) => Promise.race([wait(ms * pace), new Promise((resolve) => { hurry = () => resolve(undefined); })]);
+  dialog.element.addEventListener('pointerdown', () => { pace = 0.25; hurry(); });
   play('call');
   vibrate([30, 40, 30]);
-  await wait(1100 * pace);
+  await pause(1100);
   for (const [i, tile] of numbers.entries()) {
     lights[i].classList.add('charging');
     play('charge', i * 2);
-    await wait(SUSPENSE_MS[i] * pace);
+    await pause(SUSPENSE_MS[i]);
     const shown = lantern({ tile, class: hits[i] ? 'hit' : 'miss' });
     lights[i].replaceWith(shown);
     if (hits[i]) {
@@ -99,16 +108,19 @@ export async function presentCall(player, { numbers, hits, success }) {
       vibrate(90);
       smoke(shown.getBoundingClientRect());
     }
-    await wait(170 * pace);
+    await pause(170);
   }
-  await wait(250 * pace);
-  verdict.textContent = success ? '¡Las cinco!' : 'Falló. Queda fuera';
-  verdict.classList.add(success ? 'good' : 'bad');
+  await pause(250);
+  pace = 1; // apurar la revelación no debe saltarse el desenlace
+  const won = success && mine;
+  headline.textContent = success ? (mine ? '¡Ganaste!' : '¡Ganó!') : mine ? 'Fallaste' : 'Falló';
+  if (won) caller.remove();
+  else caller.replaceChildren(avatar(player.avatar, '', success ? 'happy' : 'closed'), h('span', null, success ? player.name : mine ? 'Quedas fuera' : `${player.name} queda fuera`));
   dialog.element.classList.add(success ? 'success' : 'failure');
-  face.replaceChildren(avatar(player.avatar, 'big', success ? 'happy' : 'closed'));
   if (success) for (const light of dialog.element.querySelectorAll('.hit')) burst(light.getBoundingClientRect(), Number(light.getAttribute('data-color')), 24, 1.9);
+  if (won) onTriumph();
   play(success ? 'win' : 'fail');
   vibrate(success ? [40, 40, 120] : 160);
-  await wait(1900 * pace);
+  await pause(won ? TRIUMPH_MS : FAREWELL_MS);
   dialog.close();
 }

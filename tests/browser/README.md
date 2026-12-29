@@ -22,7 +22,7 @@ No hay que encender nada antes: cada prueba levanta sus servidores en puertos li
 | Cambio | Pruebas |
 | --- | --- |
 | Estilos o pantallas | `screens`, `screens_large` y `looks`, y mirar las capturas |
-| Partida | `notes`, `turns`, `calls` |
+| Partida | `notes`, `turns`, `calls`, `welcome`, `finale` |
 | Red o sesiones | `lobby`, `network`, `calls`, `turns` |
 | Paisajes | `gallery`, `fallback`, y medir `paint` |
 | Animales | `fauna.py` |

@@ -32,6 +32,19 @@
 .turn.mine { background: var(--gold); color: var(--ink); box-shadow: 0 0 0 3px var(--ink), 0 0 0 5px #a8692f; }
 .link { text-align: center; background: var(--coral); color: var(--ink); padding: 4px; }
 
+/* Bienvenida: el paisaje a solas, con su nombre abajo. */
+.vista { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 10px;
+  padding: 0 16px calc(28px + var(--safe-bottom)); text-align: center; text-wrap: balance;
+  background: linear-gradient(transparent calc(100% - 250px), rgb(8 8 24 / .6)); animation: fade .3s; }
+.vista h2 { font-size: 50px; line-height: 50px; color: var(--gold); text-shadow: 4px 4px 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink), 2px 0 0 var(--ink), 0 2px 0 var(--ink); animation: rise .4s .15s backwards; }
+.vista p { text-shadow: 2px 2px 0 var(--ink), -1px 0 0 var(--ink), 0 -1px 0 var(--ink); animation: rise .4s .3s backwards; }
+.vista.leaving { opacity: 0; pointer-events: none; transition: opacity .25s; }
+.game > :not(.vista) { transition: opacity .25s; }
+.away > :not(.vista) { opacity: 0; pointer-events: none; }
+.game.away::after { visibility: hidden; }
+[data-screen="game"]::before { transition: opacity .4s; }
+[data-screen="game"]:has(.away)::before { opacity: 0; }
+
 /* Rivales: una fila cada uno, con su atril completo a la vista. --px manda el tamaño de los faroles. */
 .rivals { position: relative; z-index: 3; display: grid; gap: 4px; }
 .rival {
@@ -215,18 +228,21 @@
 .call-option.chosen { background: var(--gold); box-shadow: 0 0 0 3px var(--gold); filter: none; }
 .hint.bad { color: var(--coral); }
 
-.showdown .dialog-body, .results .dialog-body { justify-items: center; text-align: center; }
-.showdown h2, .results h2 { font-size: 30px; color: var(--gold); text-shadow: 3px 3px 0 var(--ink); }
+.results .dialog-body { justify-items: center; text-align: center; }
+.results h2 { font-size: 30px; color: var(--gold); text-shadow: 3px 3px 0 var(--ink); }
 .results h2.won { font-size: 40px; animation: ignite-tile .5s steps(5), beckon .6s steps(4) infinite alternate; }
 
-/* Escenario del canto: se apaga el puerto y solo quedan cinco faroles. */
-.showdown.dialog { background: radial-gradient(circle at 50% 46%, rgb(40 58 74 / .86), rgb(4 9 16 / .97) 62%); transition: background .3s; padding-inline: 0; }
-.showdown .dialog-box { border-image: none; border: 0; overflow: visible; max-width: none; }
-.showdown h2 { font-size: 40px; animation: slam .4s steps(6); }
-.caller-face { position: relative; animation: rise .3s; }
-.caller-face::before { content: ""; position: absolute; inset: -76px; z-index: -1; background: var(--tex-halo) 0 0 / 100% 100%; image-rendering: pixelated; animation: spin 12s steps(60) infinite; }
-.showdown-lights { position: relative; display: flex; gap: 6px; padding: 22px 0; isolation: isolate; }
-.showdown-lights::before { content: ""; position: absolute; left: -50vw; right: -50vw; top: 18px; height: 4px; background: repeating-linear-gradient(90deg, #a8692f 0 6px, #5b3323 6px 8px); z-index: -1; }
+/* Canto: el paisaje a solas, los cinco faroles colgados arriba y las palabras abajo. */
+.showdown.dialog { padding: 0; background: linear-gradient(transparent calc(100% - 230px), rgb(8 8 24 / .55)); }
+.showdown .dialog-box { border: 0; max-width: none; height: 100%; overflow: hidden; animation: none; }
+.showdown .dialog-body { height: 100%; padding: calc(22px + var(--safe-top)) 0 calc(28px + var(--safe-bottom)); align-content: space-between; justify-items: center; text-align: center; }
+.showdown-words { display: grid; justify-items: center; gap: 8px; padding: 0 16px; }
+.showdown h2 { font-size: 40px; line-height: 44px; color: var(--gold); text-shadow: 4px 4px 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink), 2px 0 0 var(--ink), 0 2px 0 var(--ink); animation: slam .4s steps(6); }
+.showdown.success h2 { font-size: min(60px, 16vw); line-height: 1.1; }
+.showdown.failure h2 { color: var(--coral); }
+.showdown-lights { position: relative; display: flex; gap: 6px; padding: 8px 0; isolation: isolate; animation: lower .5s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes lower { from { transform: translateY(-140px); } }
+.showdown-lights::before { content: ""; position: absolute; left: -50vw; right: -50vw; top: 4px; height: 5px; background: repeating-linear-gradient(90deg, #d9983f 0 6px, #5b3323 6px 9px); box-shadow: 0 0 0 2px var(--ink); z-index: -1; }
 .showdown-lights .lantern { --px: min(3px, calc((100vw - 40px) / 5 / 22)); transform-origin: 50% 0; }
 .showdown .charging { animation: charge .11s steps(2) infinite; }
 .showdown .hit { animation: ignite-tile .4s steps(5); }
@@ -235,17 +251,15 @@
 .showdown .miss::before { display: none; }
 .showdown .miss { animation: drop-out .5s steps(6) both; }
 .showdown .miss::after { content: "\d7"; position: absolute; inset: 0; z-index: 1; display: grid; place-items: end center; font-size: 40px; line-height: 1; text-shadow: 3px 3px 0 var(--ink); color: var(--coral); }
-.showdown.failure .dialog-box { animation: quake .5s steps(8); }
-.showdown.success h2 { animation: beckon .3s steps(3) infinite alternate; }
-.verdict { min-height: 36px; font-size: 30px; }
-.verdict.good { color: #a8f0a0; animation: slam .35s steps(5); }
-.verdict.bad { color: var(--coral); animation: slam .35s steps(5); }
+.showdown.failure .showdown-lights { animation: quake .5s steps(8); }
+.showdown.success h2 { animation: slam .35s steps(5), beckon .3s .35s steps(3) infinite alternate; }
 @keyframes slam { from { transform: scale(2.4); opacity: 0; } }
 @keyframes charge { from { transform: translateX(-2px) rotate(-2deg); filter: brightness(1.15); } to { transform: translateX(2px) rotate(2deg); filter: brightness(1.7); } }
 @keyframes drop-out { 30% { rotate: 14deg; } 60% { rotate: -9deg; } to { rotate: 5deg; translate: 0 8px; } }
 @keyframes quake { 20% { transform: translate(-7px, 3px); } 40% { transform: translate(6px, -3px); } 60% { transform: translate(-4px, 2px); } 80% { transform: translate(3px, 0); } }
 @keyframes ignite-tile { from { transform: scale(1.5); filter: brightness(3); } }
-.caller { color: var(--cream); }
+.caller { display: flex; align-items: center; gap: 10px; color: var(--cream); text-shadow: 2px 2px 0 var(--ink), -1px 0 0 var(--ink), 0 -1px 0 var(--ink); }
+.caller .avatar { box-shadow: 0 0 0 2px var(--ink); }
 
 /* Viajes y sellos, por encima de todo */
 .fx { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 40; pointer-events: none; image-rendering: pixelated; }
