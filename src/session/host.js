@@ -6,7 +6,7 @@
  * @typedef {{ code: string, players: Player[], table: SavedTable|null, seq: number, at?: number }} SavedRoom
  */
 import { MAX_PLAYERS, MIN_PLAYERS } from '../core/tiles.js';
-import { AVATAR_COUNT } from '../art/avatars.js';
+import { AVATAR_COUNT, CHARACTERS } from '../art/avatars.js';
 import { Channel } from '../net/channel.js';
 import { cleanText } from './profile.js';
 import { Session } from './session.js';
@@ -24,9 +24,9 @@ export function savedRoom() {
   return saved && fresh && saved.players.length <= MAX_PLAYERS ? saved : null;
 }
 
-/** Nadie repite personaje en la mesa. @param {Player[]} seated @param {number} wanted */
+/** Nadie repite personaje en la mesa; si el pedido está tomado, se ofrece uno de los gratuitos. @param {Player[]} seated @param {number} wanted */
 function freeAvatar(seated, wanted) {
-  const options = [wanted, ...Array.from({ length: AVATAR_COUNT }, (_, i) => i)];
+  const options = [wanted, ...CHARACTERS.flatMap(({ price }, i) => (price ? [] : [i]))];
   return options.find((avatar) => !seated.some((p) => p.avatar % AVATAR_COUNT === avatar % AVATAR_COUNT)) ?? wanted;
 }
 

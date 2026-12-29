@@ -52,8 +52,13 @@ export function startBlinking() {
     const face = faces[Math.floor(Math.random() * faces.length)];
     if (!face || document.hidden) return;
     const index = Number(face.dataset.face);
-    face.src = avatarUrl(index, 'closed');
-    setTimeout(() => { face.src = avatarUrl(index); }, 140);
+    const closed = new Image();
+    closed.src = avatarUrl(index, 'closed');
+    closed.decode().then(() => { // recién con la imagen lista, para que no parpadee en blanco
+      if (face.src !== avatarUrl(index)) return;
+      face.src = closed.src;
+      setTimeout(() => { if (face.src === closed.src) face.src = avatarUrl(index); }, 140);
+    }).catch(() => {});
   }, 900);
 }
 

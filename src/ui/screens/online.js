@@ -27,7 +27,7 @@ export function onlineScreen(app) {
   });
   return h('section', { class: 'screen setup' },
     header('Con amigos', () => app.goHome()),
-    h('div', { class: 'panel' }, avatarPicker(), name),
+    h('div', { class: 'panel' }, avatarPicker(() => app.goCharacters(() => app.goOnline())), name),
     button('Crear sala', named(() => app.createRoom()), { tone: 'gold', wide: true, icon: 'plus' }),
     h('div', { class: 'panel join' }, code, button('Entrar', join, { tone: 'coral' })));
 }

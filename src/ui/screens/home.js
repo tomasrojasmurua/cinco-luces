@@ -3,7 +3,8 @@ import { savedSeat } from '../../session/guest.js';
 import { savedRoom } from '../../session/host.js';
 import { savedSolo } from '../../session/solo.js';
 import { profile } from '../../session/profile.js';
-import { button, coins } from '../components.js';
+import { play } from '../../audio/audio.js';
+import { avatar, button, coins } from '../components.js';
 import { h } from '../dom.js';
 import { openRules } from '../rules.js';
 import { openSettings } from '../settings.js';
@@ -18,7 +19,9 @@ export function homeScreen(app) {
   const room = savedRoom();
   const seat = savedSeat();
   return h('section', { class: 'screen home' },
-    h('div', { class: 'home-purse' }, coins(profile.coins)),
+    h('header', { class: 'home-top' },
+      h('button', { type: 'button', class: 'home-face', onclick: () => { play('tap'); app.goCharacters(); } }, avatar(profile.avatar), h('span', null, 'Personajes')),
+      coins(profile.coins)),
     logo(),
     h('nav', { class: 'menu' },
       room && button(`Volver a sala ${room.code}`, () => app.resumeRoom(room), { tone: 'gold', wide: true, icon: 'play' }),

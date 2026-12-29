@@ -7,6 +7,7 @@ import { savedSolo, SoloSession } from '../session/solo.js';
 import { tab } from '../session/storage.js';
 import { confirmDialog, toast } from './components.js';
 import { openRules } from './rules.js';
+import { charactersScreen } from './screens/characters.js';
 import { GameScreen } from './screens/game.js';
 import { galleryScreen } from './screens/gallery.js';
 import { homeScreen } from './screens/home.js';
@@ -51,6 +52,11 @@ export class App {
   goSolo() {
     this.#show(soloScreen(this));
     if (!profile.seenRules) openRules();
+  }
+
+  /** @param {() => void} [onBack] */
+  goCharacters(onBack = () => this.goHome()) {
+    this.#show(charactersScreen(this, onBack));
   }
 
   goGallery() {

@@ -27,7 +27,7 @@ export function soloScreen(app) {
   return h('section', { class: 'screen setup' },
     header('Contra la IA', () => app.goHome()),
     h('div', { class: 'panel' },
-      h('span', { class: 'label' }, 'Tu personaje'), avatarPicker(),
+      h('span', { class: 'label' }, 'Tu personaje'), avatarPicker(() => app.goCharacters(() => app.goSolo())),
       choice('Rivales', Array.from({ length: MAX_PLAYERS - 1 }, (_, i) => i + 1).map((value) => ({ value, label: String(value) })), profile.soloRivals, (soloRivals) => updateProfile({ soloRivals })),
       choice('Dificultad', LEVEL_NAMES.map((label, value) => ({ value: /** @type {import('../../core/types.js').BotLevel} */ (value), label })), profile.soloLevel, (soloLevel) => updateProfile({ soloLevel }))),
     button('Jugar', start, { tone: 'gold', wide: true, icon: 'play' }));

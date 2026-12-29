@@ -19,7 +19,7 @@ const DEFAULTS = {
   soloLevel: /** @type {import('../core/types.js').BotLevel} */ (1),
   wins: 0,
   coins: 0,
-  /** Paisajes comprados. */ owned: /** @type {string[]} */ ([]),
+  /** Paisajes y personajes comprados. */ owned: /** @type {string[]} */ ([]),
   landscape: 'laguna',
   /** Última partida cobrada: recargar el resultado no paga dos veces. */ paidGame: '',
   games: 0,

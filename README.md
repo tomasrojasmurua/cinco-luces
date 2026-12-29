@@ -26,13 +26,15 @@ No hay que compilar ni instalar nada.
 - Puedes **cantar** en cualquier momento, incluso fuera de turno, una sola vez. Si aciertas, ganas. Si fallas, quedas fuera.
 - Si solo queda una persona sin fallar, gana.
 
-## Paisajes y monedas
+## Paisajes, personajes y monedas
 
 Hay quince paisajes animados, en cuatro colecciones: natural, mar, pintura y lugares. Dos vienen abiertos y el resto se compra con monedas. Cada uno cambia los materiales de la mesa, la música y los sonidos de fondo, y cada persona ve el suyo.
 
 - Solo dan monedas las victorias: 10 de base, 5 por rival, 10 más por cada rival humano y hasta 15 por la dificultad de la IA.
-- Las monedas y los paisajes se guardan en el teléfono.
+- Hay veinte personajes: ocho gratuitos y doce que se compran.
+- Las monedas, los paisajes y los personajes se guardan en el teléfono.
 - Para agregar un paisaje: un archivo en `src/art/landscapes` y su entrada en `index.js`.
+- Para agregar un personaje: su retrato en `tools/portraits/portraits.js`, `python3 tools/portraits/bake.py` y su entrada al final de `src/art/avatars.js`.
 
 ## Cómo funciona el online
 
@@ -43,6 +45,13 @@ Quien crea la sala tiene la partida en su teléfono, valida las jugadas y envía
 - Quien creó la sala debe mantener el juego abierto. La pantalla no se apaga sola durante la partida, si el teléfono lo permite.
 - Entre partidas, «Sala» vuelve a la sala de espera para sumar o cambiar gente.
 - Los servidores son de cortesía, sin garantía de servicio. Se cambian en `RELAYS`, en `src/net/channel.js`.
+
+## Rendimiento
+
+- Cada paisaje se pinta y anima en un worker, sobre un lienzo propio. El cambio de uno a otro es un fundido de opacidad que hace la GPU. Sin `OffscreenCanvas`, el mismo código corre en la página.
+- En la mesa solo hay animaciones de `transform` y `opacity`, y nunca una dentro de otra.
+- `sw.js` guarda el juego completo por versión. La versión nueva se baja de fondo y se estrena en el inicio, no en medio de una partida.
+- **Antes de publicar:** `npm run stamp`. Actualiza la lista de archivos de `sw.js`; si se olvida, `npm test` avisa.
 
 ## Desarrollo
 

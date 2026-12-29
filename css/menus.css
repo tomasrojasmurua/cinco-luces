@@ -6,7 +6,8 @@
 .header h1 { font-size: 30px; color: var(--gold); text-shadow: 3px 3px 0 var(--ink); }
 
 /* Inicio */
-.home { justify-content: space-between; gap: 24px; }
+.home { justify-content: flex-start; gap: 24px; }
+.home .menu { margin-top: auto; }
 .logo { display: grid; justify-items: center; gap: 6px; padding-top: clamp(4px, 5dvh, 56px); }
 .logo-top { width: min(76vw, 300px); }
 .logo-lights { display: flex; gap: 2px; }
@@ -23,8 +24,9 @@
 .segments { display: flex; gap: 4px; }
 .segment { flex: 1 1 auto; min-height: 44px; padding: 0 4px; background: var(--panel-dark); box-shadow: inset 0 0 0 2px var(--panel-light); color: var(--muted); }
 .segment[aria-checked="true"], .segment[aria-pressed="true"] { background: var(--gold); color: var(--ink); box-shadow: inset 0 -4px 0 #d9782c; }
-.avatar-picker { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-.avatar-option { padding: 3px; opacity: .6; }
+.avatar-picker { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; max-height: 208px; overflow-y: auto; overscroll-behavior: contain; padding: 3px; }
+.avatar-more { display: grid; place-items: center; min-height: 48px; background: var(--panel-dark); box-shadow: inset 0 0 0 2px var(--gold); }
+.avatar-option { padding: 3px; opacity: .78; }
 .avatar-option img { width: 100%; max-width: 56px; margin: auto; }
 .avatar-option[aria-checked="true"] { opacity: 1; box-shadow: 0 0 0 3px var(--gold); }
 .input {
@@ -82,7 +84,9 @@
 .coins { display: inline-flex; align-items: center; gap: 4px; }
 .coins .icon { width: 26px; height: 26px; }
 .coins b { font-weight: 400; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
-.home-purse { position: absolute; top: calc(10px + var(--safe-top)); right: 14px; }
+.home-top { display: flex; align-items: flex-start; justify-content: space-between; margin: -4px 0 -16px; }
+.home-face { display: grid; justify-items: center; gap: 1px; font-size: 15px; line-height: 16px; text-shadow: 1px 1px 0 var(--ink), -1px 0 0 var(--ink), 0 -1px 0 var(--ink); }
+.home-face .avatar { width: 52px; height: 52px; filter: drop-shadow(0 3px 0 rgb(10 8 24 / .5)); }
 .home { position: relative; }
 .purse { min-width: 44px; display: flex; justify-content: flex-end; }
 .gallery { touch-action: pan-y; }
@@ -101,3 +105,18 @@
 @keyframes coin-spin { 50% { transform: scaleX(.1); } }
 .shortcuts .button { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; padding-inline: 0; font-size: 20px; line-height: 20px; }
 .gallery::before { content: ""; position: fixed; inset: 0 0 auto; height: calc(84px + var(--safe-top)); z-index: -1; background: linear-gradient(rgb(10 8 30 / .65), transparent); }
+
+/* Vitrina de personajes */
+.characters { gap: 12px; }
+.hero { display: grid; grid-template-columns: 112px 1fr; align-items: center; gap: 6px 14px; }
+.hero-face { width: 112px; height: 112px; }
+.hero-words h2 { font-size: 30px; line-height: 32px; color: var(--gold); text-shadow: 3px 3px 0 var(--ink); }
+.hero-words { display: grid; gap: 6px; }
+.hero-words .hint { text-align: left; }
+.hero-action { grid-column: 1 / -1; display: grid; }
+.face-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.face-cell { position: relative; padding: 4px; background: var(--glass); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .18); }
+.face-cell img { width: 100%; max-width: 88px; margin: auto; }
+.face-cell:not(.owned) img { filter: brightness(.62) saturate(.75); }
+.face-cell.shown { box-shadow: 0 0 0 3px var(--gold); }
+.face-tag:not(:empty) { position: absolute; right: 2px; bottom: 2px; padding: 0 5px; font-size: 15px; line-height: 18px; background: var(--ink); color: var(--gold); }

@@ -1,7 +1,8 @@
-import { AVATAR_COUNT, avatarName, avatarUrl } from '../art/avatars.js';
+import { avatarName, avatarUrl, CHARACTERS } from '../art/avatars.js';
 import { applyVolume, play, vibrate } from '../audio/audio.js';
 import { NAME_LENGTH, profile, updateProfile } from '../session/profile.js';
-import { button, choice, openDialog } from './components.js';
+import { ownsCharacter } from '../session/rewards.js';
+import { button, choice, icon, openDialog } from './components.js';
 import { h } from './dom.js';
 
 const ON_OFF = [{ value: true, label: 'Sí' }, { value: false, label: 'No' }];
@@ -19,17 +20,20 @@ export function openSettings(onClose) {
   });
 }
 
-/** Selector de personaje. */
-export function avatarPicker() {
-  const options = Array.from({ length: AVATAR_COUNT }, (_, i) => h('button', {
+/** Selector entre los personajes propios. @param {() => void} [onMore] abre la vitrina para conseguir más */
+export function avatarPicker(onMore) {
+  if (!ownsCharacter(profile.avatar)) updateProfile({ avatar: 0 });
+  const mine = CHARACTERS.map((_, i) => i).filter(ownsCharacter);
+  const options = mine.map((i) => h('button', {
     type: 'button', class: 'avatar-option', role: 'radio', 'aria-checked': String(i === profile.avatar), 'aria-label': avatarName(i),
     onclick: () => {
       play('select');
       updateProfile({ avatar: i });
-      options.forEach((o, j) => o.setAttribute('aria-checked', String(i === j)));
+      options.forEach((option, k) => option.setAttribute('aria-checked', String(mine[k] === i)));
     },
   }, h('img', { src: avatarUrl(i), alt: '' })));
-  return h('div', { class: 'avatar-picker', role: 'radiogroup', 'aria-label': 'Personaje' }, options);
+  return h('div', { class: 'avatar-picker', role: 'radiogroup', 'aria-label': 'Personaje' }, options,
+    onMore && h('button', { type: 'button', class: 'avatar-more', 'aria-label': 'Más personajes', onclick: () => { play('tap'); onMore(); } }, icon('plus', '#ffcf5c')));
 }
 
 export const nameInput = () => h('input', {

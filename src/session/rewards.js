@@ -1,4 +1,5 @@
-/** Monedas: se ganan ganando y se gastan en paisajes. */
+/** Monedas: se ganan ganando y se gastan en paisajes y personajes. */
+import { character } from '../art/avatars.js';
 import { LANDSCAPES, landscapeById } from '../art/landscapes/index.js';
 import { profile, updateProfile } from './profile.js';
 
@@ -25,16 +26,26 @@ export function collect(gameId, prize) {
   return prize;
 }
 
-/** @param {string} id */
-export const owns = (id) => landscapeById(id).price === 0 || profile.owned.includes(id);
+/** @param {string} key @param {number} price */
+const has = (key, price) => price === 0 || profile.owned.includes(key);
 
-/** @param {string} id */
-export function buy(id) {
-  const { price } = landscapeById(id);
-  if (owns(id) || profile.coins < price) return false;
-  updateProfile({ coins: profile.coins - price, owned: [...profile.owned, id] });
+/** @param {string} key @param {number} price */
+function purchase(key, price) {
+  if (has(key, price) || profile.coins < price) return false;
+  updateProfile({ coins: profile.coins - price, owned: [...profile.owned, key] });
   return true;
 }
+
+/** @param {string} id */
+export const owns = (id) => has(id, landscapeById(id).price);
+/** @param {string} id */
+export const buy = (id) => purchase(id, landscapeById(id).price);
+
+const characterKey = (/** @type {number} */ index) => `personaje:${character(index).id}`;
+/** @param {number} index */
+export const ownsCharacter = (index) => has(characterKey(index), character(index).price);
+/** @param {number} index */
+export const buyCharacter = (index) => purchase(characterKey(index), character(index).price);
 
 /** Paisaje en uso, si todavía es tuyo. */
 export const currentLandscape = () => (owns(profile.landscape) ? landscapeById(profile.landscape) : LANDSCAPES[0]);
