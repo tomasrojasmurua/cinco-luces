@@ -1,6 +1,7 @@
 /** Laguna al amanecer: cerros en capas, niebla y un pabellón que se refleja. */
 import { createRng } from '../../core/rng.js';
-import { blend, branch, conifer, foliage, gradient, mistBank, mountain, noise, Painting, rgb, ridge, stoneLantern, stopsOf } from '../painting.js';
+import { flyingCrane, standingCrane } from '../fauna/garden.js';
+import { blend, branch, conifer, foliage, gradient, mistBank, mountain, noise, Painting, place, rgb, ridge, stoneLantern, stopsOf } from '../painting.js';
 import { drift, ripple, Water } from './water.js';
 
 const SKY = stopsOf([[0, '#27405f'], [0.28, '#55799c'], [0.52, '#a9a9bd'], [0.72, '#efb9a2'], [0.9, '#ffd9a8'], [1, '#ffe9c4']]);
@@ -84,6 +85,7 @@ export function createLagoon(width, height) {
   for (const tip of tips) foliage(art, tip.x, tip.y - 2, (15 + tip.depth * 4) * s, (5 + tip.depth) * s, PAD, rng, 1.9);
 
   const still = art.toCanvas();
+  const birds = { flying: [1, 0.1, -0.8].map(flyingCrane), standing: [standingCrane(false), standingCrane(true)] };
   const water = new Water(width, height, shore, { far: 'rgba(196,176,180,.28)', near: 'rgba(20,52,74,.82)', glint: '#fff0d2', calm: 0.7, clarity: 0.92 });
   const banks = [mistBank(width * 2, Math.round(34 * s), '#f7d9c6', 5, 0.85), mistBank(width * 2, Math.round(26 * s), '#e9d3cf', 9, 0.8), mistBank(width * 2, Math.round(20 * s), '#ffeedd', 14, 0.75)];
   const lilies = Array.from({ length: Math.round(width / 15) }, () => ({ x: rng() * width, y: shore + (height - shore) * (0.16 + rng() * 0.8), bloom: rng() < 0.4, phase: rng() * 9 }));
@@ -95,7 +97,7 @@ export function createLagoon(width, height) {
       ctx.drawImage(still, 0, 0);
       drift(ctx, banks[0], shore * 0.6, t * 2.2, 0.8);
       drift(ctx, banks[1], shore * 0.78, -t * 3.1, 0.85);
-      cranes(ctx, t, width, shore);
+      cranes(ctx, birds.flying, t, width, shore);
       drift(ctx, banks[2], shore - 15 * s, t * 4, 0.9);
       water.draw(ctx, t);
       ctx.fillStyle = '#ffe9c4'; // estela del sol
@@ -107,7 +109,11 @@ export function createLagoon(width, height) {
       }
       ctx.globalAlpha = 1;
       for (const { x, y, bloom, phase } of lilies) lily(ctx, x + Math.sin(t * 0.4 + phase) * 1.5, y, 0.6 + ((y - shore) / (height - shore)) * 1.5, bloom);
-      rowboat(ctx, width * 0.58 + Math.sin(t * 0.09) * 26 * s, shore + 20 * s + Math.sin(t) * 0.8, t);
+      const wader = { x: width * 0.86, y: shore + 17 * s };
+      ripple(ctx, wader.x, wader.y, (t * 0.22) % 1, '#fff4e0');
+      place(ctx, birds.standing[Math.sin(t * 0.4) > 0.35 ? 1 : 0], wader.x, wader.y, true);
+      place(ctx, birds.standing[Math.sin(t * 0.33 + 2) > 0.5 ? 1 : 0], width * 0.75, shore + 27 * s);
+      rowboat(ctx, width * 0.52 + Math.sin(t * 0.09) * 26 * s, shore + 20 * s + Math.sin(t) * 0.8, t);
       for (let i = 0; i < 4; i++) {
         const cycle = (t / 6 + i * 0.27) % 1;
         const seed = Math.floor(t / 6 + i * 0.27) + i * 5;
@@ -117,23 +123,12 @@ export function createLagoon(width, height) {
   };
 }
 
-/** @param {CanvasRenderingContext2D} ctx @param {number} t @param {number} width @param {number} shore */
-function cranes(ctx, t, width, shore) {
-  for (let i = 0; i < 6; i++) {
+/** Bandada en formación. @param {CanvasRenderingContext2D} ctx @param {HTMLCanvasElement[]} poses @param {number} t @param {number} width @param {number} shore */
+function cranes(ctx, poses, t, width, shore) {
+  for (let i = 0; i < 5; i++) {
     const rank = Math.abs(i - 2);
-    const x = Math.round(((t * 9 + 60) % (width + 140)) - 70 - rank * 11 + (i > 2 ? 3 : 0));
-    const y = Math.round(shore * 0.3 + (i - 2) * 6 + Math.sin(t * 0.5 + i) * 2);
-    const wing = Math.round(Math.sin(t * 4 + i * 0.7) * 3);
-    ctx.fillStyle = '#fffaf2';
-    ctx.fillRect(x, y, 5, 1);
-    for (let k = 1; k <= 4; k++) ctx.fillRect(x + 1 - (k >> 1), y - Math.round((wing * k) / 4), 2, 1);
-    ctx.fillStyle = '#4a4a5c';
-    ctx.fillRect(x - 3 , y - Math.round(wing * 1.1), 1, 1);
-    ctx.fillRect(x - 3, y, 3, 1);
-    ctx.fillStyle = '#fffaf2';
-    ctx.fillRect(x + 5, y - 1, 2, 1);
-    ctx.fillStyle = '#e4584a';
-    ctx.fillRect(x + 7, y - 1, 1, 1);
+    const beat = Math.floor(t * 4.5 + i * 0.8) % 4;
+    place(ctx, poses[[0, 1, 2, 1][beat]], ((t * 9 + 60) % (width + 260)) - 90 - rank * 30 + (i > 2 ? 9 : 0), shore * 0.3 + (i - 2) * 17 + Math.sin(t * 0.5 + i) * 3);
   }
 }
 

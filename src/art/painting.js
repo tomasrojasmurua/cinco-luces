@@ -84,12 +84,11 @@ export function stones(x, y, seed) {
 }
 
 export class Painting {
-  /** @param {number} width @param {number} height @param {{ clear?: boolean }} [options] `clear`: fondo transparente, para figuras sueltas */
-  constructor(width, height, { clear = false } = {}) {
+  /** @param {number} width @param {number} height */
+  constructor(width, height) {
     this.width = Math.ceil(width);
     this.height = Math.ceil(height);
     this.data = new Float32Array(this.width * this.height * 3);
-    this.cover = clear ? new Uint8Array(this.width * this.height) : null;
   }
 
   /** @param {number} x @param {number} y @param {Color} color @param {number} [alpha] */
@@ -98,10 +97,6 @@ export class Painting {
     y |= 0;
     if (x < 0 || y < 0 || x >= this.width || y >= this.height) return;
     const at = y * this.width + x;
-    if (this.cover && !this.cover[at]) {
-      this.cover[at] = 1;
-      alpha = 1;
-    }
     for (let c = 0, i = at * 3; c < 3; c++, i++) this.data[i] += (color[c] - this.data[i]) * alpha;
   }
 
@@ -165,7 +160,7 @@ export class Painting {
       for (let x = 0; x < this.width; x++, i += 3, o += 4) {
         const threshold = bayer(x, y);
         for (let c = 0; c < 3; c++) image.data[o + c] = Math.floor(this.data[i + c] / TONE_STEP + threshold) * TONE_STEP;
-        image.data[o + 3] = this.cover && !this.cover[o >> 2] ? 0 : 255;
+        image.data[o + 3] = 255;
       }
     }
     ctx.putImageData(image, 0, 0);
@@ -394,13 +389,6 @@ export function frond(art, x, y, angle, length, ramp, { droop = 1.4, reach = 0.3
     cy += Math.sin(a);
     a += (droop * down) / length;
   }
-}
-
-/** Figura suelta con fondo transparente. @param {number} width @param {number} height @param {(art: Painting) => void} paint */
-export function figure(width, height, paint) {
-  const art = new Painting(width, height, { clear: true });
-  paint(art);
-  return art.toCanvas();
 }
 
 /** Dibuja una figura apoyada en (x, y), mirando a la derecha o reflejada. @param {CanvasRenderingContext2D} ctx @param {HTMLCanvasElement} sprite @param {number} x centro @param {number} y pies @param {boolean} [flip] */

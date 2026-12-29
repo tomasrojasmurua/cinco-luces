@@ -1,7 +1,8 @@
 /** Templo hundido: medusas de luz, una ballena que pasa y columnas que el mar volvió jardín. */
 import { createRng } from '../../core/rng.js';
 import { blend, clamp, fbm, foliage, gradient, noise, Painting, place, rampOf, rgb, smooth, stones, stopsOf } from '../painting.js';
-import { bubbles, fish, jellyfish, sunbeams, whale } from './sea-life.js';
+import { FISH, fish, whale } from '../fauna/sea.js';
+import { bubbles, jellyfish, sunbeams } from './sea-life.js';
 
 const DEEP = stopsOf([[0, '#2f7cb8'], [0.16, '#1c5296'], [0.4, '#123070'], [0.7, '#0c1c4c'], [1, '#070f2e']]);
 const GLOWS = /** @type {[string, string, string][]} */ ([['#ff8ae0', '#c858d8', '#ffe0ff'], ['#6ae8ff', '#3a8cf0', '#e0ffff'], ['#a890ff', '#7058e8', '#f0e8ff'], ['#ffc08a', '#f0708c', '#fff2dc']]);
@@ -82,9 +83,9 @@ export function createAbyss(width, height) {
   for (const [x, y] of lamps) art.glow(width * x, height * y, 60 * s, [90, 220, 255], 0.35);
 
   const still = art.toCanvas();
-  const giant = whale(Math.max(0.75, s) * 0.92);
+  const giant = whale(Math.max(0.75, Math.min(1.2, s)) * 0.9);
   const calf = whale(Math.max(0.75, s) * 0.42);
-  const lantern = fish(9, rampOf('#f0ffff', '#8ae0ff', '#3c80d0'));
+  const lantern = fish(0.42, FISH.glow);
   const jellies = Array.from({ length: 9 }, (_, i) => ({ x: width * (0.08 + ((i * 0.37) % 0.88)), y: rng() * height * 0.8, r: (6 + ((i * 5) % 13)) * s, rise: 2.6 + rng() * 2.6, phase: rng() * 9, glow: GLOWS[i % 4] })).sort((a, b) => a.r - b.r);
   const plankton = Array.from({ length: Math.round(width / 2.4) }, () => ({ x: rng() * width, y: rng() * height, phase: rng() * 9, drift: 1 + rng() * 3 }));
 
@@ -96,8 +97,9 @@ export function createAbyss(width, height) {
       sunbeams(ctx, t, width, height * 0.6, '#8ad0ff', 0.06);
       const x = ((t * 5.5 + 175) % (width + 420)) - 180;
       ctx.globalAlpha = 0.86;
-      place(ctx, giant, x, height * 0.235 + Math.sin(t * 0.35) * 7);
-      place(ctx, calf, x - 74 * s, height * 0.27 + Math.sin(t * 0.5 + 1) * 6);
+      const beat = Math.floor(t * 1.1) % 4;
+      place(ctx, giant[beat], x, height * 0.235 + Math.sin(t * 0.35) * 7);
+      place(ctx, calf[(beat + 1) % 4], x - 92 * s, height * 0.27 + Math.sin(t * 0.5 + 1) * 6);
       ctx.globalAlpha = 1;
       for (let i = 0; i < 16; i++) place(ctx, lantern[Math.floor(t * 5 + i) % 2], width * 1.2 - ((t * 9 + i * 8 + (i % 3) * 5) % (width * 1.5)), height * 0.46 + Math.sin(i * 2.3) * 12 + Math.sin(t * 0.8 + i) * 3, true);
       for (const { x: px, y, phase, drift } of plankton) {

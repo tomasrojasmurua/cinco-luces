@@ -1,48 +1,11 @@
 /** Sabana al ocaso: una familia de elefantes camina hacia el agua mientras las jirafas ramonean. */
 import { createRng } from '../../core/rng.js';
-import { blend, clamp, fbm, figure, foliage, gradient, mistBank, noise, Painting, place, rampOf, rgb, smooth, stopsOf } from '../painting.js';
+import { elephant, giraffe } from '../fauna/savanna.js';
+import { blend, clamp, fbm, foliage, gradient, mistBank, noise, Painting, place, rampOf, rgb, smooth, stopsOf } from '../painting.js';
 import { drift, ripple, Water } from './water.js';
 
 const SKY = stopsOf([[0, '#3a2a68'], [0.25, '#7c3f7e'], [0.48, '#d45f6c'], [0.7, '#ff9a54'], [0.9, '#ffd070'], [1, '#ffe9a4']]);
 const CROWN = rampOf('#ffb85a', '#a86a3c', '#5a4038', '#2a2234', '#1c182c');
-
-/** Paso de elefante: `phase` mueve las patas y la trompa. @param {number} phase @param {number} k tamaño */
-const elephant = (phase, k) => figure(92 * k, 66 * k, (art) => {
-  const [hide, far, tusk, ink] = [rampOf('#ffb482', '#a86a68', '#5c4258', '#30263e'), rampOf('#5c4258', '#30263e', '#241c32'), rampOf('#fff6dc', '#f0cc98'), rgb('#1a1424')];
-  const swing = Math.sin(phase * Math.PI * 2) * 5;
-  const limb = (/** @type {number} */ x0, /** @type {number} */ y0, /** @type {number} */ x1, /** @type {number} */ y1, /** @type {number} */ r0, /** @type {number} */ r1, /** @type {import('../painting.js').Color[]} */ ramp) => art.limb(x0 * k, y0 * k, x1 * k, y1 * k, r0 * k, r1 * k, ramp, 1);
-  limb(21, 40, 21 - swing, 62, 6, 5, far);
-  limb(52, 40, 52 + swing, 62, 6, 5, far);
-  limb(12, 22, 6, 42, 1.4, 0.8, far);
-  limb(16, 38, 16 + swing, 62, 6.4, 5.4, hide);
-  limb(48, 40, 48 - swing, 62, 6.4, 5.4, hide);
-  limb(25, 29, 46, 27, 16.5, 17, hide);
-  limb(50, 24, 63, 21, 13, 11.5, hide);
-  const curl = Math.sin(phase * Math.PI * 2 + 1) * 3;
-  limb(73, 24, 77 + curl * 0.3, 40, 5, 3.6, hide);
-  limb(77 + curl * 0.3, 40, 77 + curl, 54, 3.6, 2.4, hide);
-  limb(77 + curl, 54, 82 + curl, 56, 2.4, 1.8, hide);
-  limb(70, 31, 79, 37, 1.6, 0.8, tusk);
-  art.ball(55 * k, 22 * k, 10 * k, 14 * k, rampOf('#d88a70', '#8a5860', '#4c3850', '#30263e'), 1);
-  art.rect(68 * k, 18 * k, 2, 2, ink);
-});
-
-/** @param {number} bend */
-const giraffe = (bend) => figure(54, 104, (art) => {
-  const [coat, far, ink] = [rampOf('#ffe0a0', '#eaa85c', '#a8623c', '#5c3438'), rampOf('#a8623c', '#5c3438'), rgb('#3a2030')];
-  for (const [x, ramp] of /** @type {[number, import('../painting.js').Color[]][]} */ ([[13, far], [31, far], [10, coat], [28, coat]])) { art.limb(x, 64, x, 82, 2.4, 1.6, ramp, 1); art.limb(x, 82, x, 101, 1.5, 1.5, ramp, 1); art.rect(x - 1, 101, 3, 2, ink); }
-  art.limb(7, 56, 4, 76, 0.9, 0.7, far);
-  art.ball(20, 58, 14, 9, coat, 1);
-  art.limb(28, 55, 38 + bend * 0.5, 20, 5.4, 2.6, coat, 1);
-  art.limb(38 + bend * 0.5, 17, 47 + bend, 20 + Math.abs(bend) * 0.4, 3.4, 2, coat, 1);
-  art.rect(36 + bend * 0.5, 9, 1, 6, ink); art.rect(39 + bend * 0.5, 9, 1, 6, ink); art.rect(41 + bend * 0.6, 16, 1, 2, ink);
-  for (let i = 0; i < 60; i++) { // manchas
-    const x = 7 + ((i * 13) % 34);
-    const y = 22 + ((i * 29) % 46);
-    const patch = art.cover?.[y * art.width + x] && art.cover?.[(y + 2) * art.width + x + 2] && art.cover?.[y * art.width + x - 1];
-    if (patch && y < 68) art.rect(x, y, 3, 3, rgb('#9c5434'), 0.85);
-  }
-});
 
 /** Acacia de copa plana. @param {Painting} art @param {number} x @param {number} y @param {number} h @param {() => number} rng @param {number} fog */
 function acacia(art, x, y, h, rng, fog) {
@@ -100,8 +63,8 @@ export function createSavanna(width, height) {
   const still = art.toCanvas();
   const water = new Water(width, height, shore, { far: 'rgba(255,170,96,.22)', near: 'rgba(58,28,70,.82)', glint: '#ffeab0', calm: 0.8, clarity: 0.92 });
   const banks = [mistBank(width * 2, Math.round(22 * s), '#ffc884', 121, 0.6)];
-  const STEPS = 8;
-  const herd = [1, 0.8, 0.5].map((k) => Array.from({ length: STEPS }, (_, i) => elephant(i / STEPS, k * Math.max(0.7, s) * 0.92)));
+  const STEPS = 4;
+  const herd = [1, 0.8, 0.48].map((k) => Array.from({ length: STEPS }, (_, i) => elephant(i / STEPS, k * Math.max(0.75, Math.min(1.2, s)))));
   const tall = [giraffe(0), giraffe(3)];
   const reeds = Array.from({ length: Math.round(width / 5) }, () => ({ x: rng() < 0.5 ? rng() * width * 0.3 : width - rng() * width * 0.3, h: (16 + rng() * 34) * s, phase: rng() * 9, y: height * (0.63 + rng() * 0.05) }));
 
@@ -122,8 +85,8 @@ export function createSavanna(width, height) {
       }
       place(ctx, tall[Math.sin(t * 0.5) > 0 ? 0 : 1], width * 0.33, shore - 4 * s);
       place(ctx, tall[Math.sin(t * 0.4 + 2) > 0.2 ? 1 : 0], width * 0.2, shore + 1, false);
-      const lead = ((t * 5) % (width * 1.9)) - 60 * s;
-      herd.forEach((frames, i) => place(ctx, frames[Math.floor(t * 4 + i * 3) % STEPS], lead - [0, 72, 124][i] * s + width * 0.45, shore + 2));
+      const lead = ((t * 5) % (width * 2)) - 70 * s;
+      herd.forEach((frames, i) => place(ctx, frames[Math.floor(t * 4 + i * 3) % STEPS], lead - [0, 92, 156][i] * s + width * 0.45, shore + 2));
       water.draw(ctx, t);
       ctx.fillStyle = '#ffe9a4';
       for (let row = 1; row < height - shore; row += 2) {

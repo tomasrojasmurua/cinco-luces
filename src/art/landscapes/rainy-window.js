@@ -1,24 +1,11 @@
 /** Ventana con lluvia: la ciudad se vuelve luz borrosa, el gato duerme y el té todavía humea. */
 import { createRng } from '../../core/rng.js';
-import { blend, clamp, figure, foliage, gradient, leaf, noise, Painting, place, rampOf, rgb, smooth, stopsOf, tone } from '../painting.js';
+import { sleepingCat } from '../fauna/garden.js';
+import { blend, clamp, foliage, gradient, leaf, noise, Painting, place, rampOf, rgb, smooth, stopsOf, tone } from '../painting.js';
 
 const DUSK = stopsOf([[0, '#1c2450'], [0.4, '#3c3c7c'], [0.7, '#8a5490'], [1, '#e08a88']]);
 const WOOD = rampOf('#c88a5c', '#8a5444', '#54323c', '#2c1c2e');
 const LEAVES = rampOf('#b8e08a', '#5ca86a', '#28685c', '#163c48');
-
-/** Gato enroscado que respira. @param {number} breath */
-const sleeper = (breath) => figure(66, 34, (art) => {
-  const [fur, dark] = [rampOf('#ffcf8a', '#f0934c', '#b85c3c', '#6c3440'), rgb('#4a2434')];
-  art.ball(33, 21 - breath * 0.6, 25, 12 + breath * 0.6, fur);
-  for (const x of [22, 29, 36, 43]) for (let k = 0; k < 9; k++) art.rect(x + Math.sin(k / 4) * 2, 9.5 - breath + k + ((x - 32) / 13) ** 2 * 2, 2, 1, fur[2]);
-  art.limb(52, 29, 24, 31, 3, 2.4, fur);
-  art.ball(23, 31, 3, 2.4, rampOf('#fff4e4', '#e8c4b0'));
-  art.ball(14, 22, 9, 7.6, fur);
-  art.polygon([[7, 17], [7, 9], [13, 14]], () => fur[1]);
-  art.polygon([[15, 14], [21, 9], [21, 18]], () => fur[2]);
-  art.ball(11, 25, 4, 2.8, rampOf('#fff4e4', '#f0d0bc'));
-  art.rect(6, 22, 3, 1, dark); art.rect(14, 22, 3, 1, dark); art.dot(11, 24, rgb('#e8687c'));
-});
 
 /** @param {number} width @param {number} height */
 export function createRainyWindow(width, height) {
@@ -123,7 +110,7 @@ export function createRainyWindow(width, height) {
   art.limb(cup.x - 13 * s, cup.y - 7 * s, cup.x - 8 * s, cup.y - 4 * s, 1.4, 1.4, rampOf('#f0c8c0', '#a87490'));
 
   const still = art.toCanvas();
-  const pose = [0, 1, 2].map(sleeper);
+  const pose = [0, 1, 2].map(sleepingCat);
   const drops = Array.from({ length: Math.round(width * 0.55) }, () => ({ x: glass.x0 + 3 + rng() * (glass.x1 - glass.x0 - 6), y: rng(), size: rng() < 0.2 ? 2 : 1 }));
   const runs = Array.from({ length: Math.round(17 * (width / 290)) }, () => ({ x: glass.x0 + 6 + rng() * (glass.x1 - glass.x0 - 12), at: rng(), speed: 0.03 + rng() * 0.06, phase: rng() * 9 }));
   const bulbs = Array.from({ length: Math.round(width / 15) }, (_, i) => ({ x: i * 15 + 5, y: glass.y0 - 7 * s + Math.sin(i * 0.9) * 3 + 6 }));

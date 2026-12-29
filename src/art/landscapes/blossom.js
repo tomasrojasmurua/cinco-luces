@@ -1,5 +1,6 @@
 /** Cerezos bajo la luna: un río quieto, un puente rojo y pétalos que no terminan de caer. */
 import { createRng } from '../../core/rng.js';
+import { koi } from '../fauna/sea.js';
 import { blend, branch, clamp, fbm, foliage, gradient, mistBank, mountain, noise, Painting, rgb, ridge, stoneLantern, stopsOf } from '../painting.js';
 import { drift, ripple, Water } from './water.js';
 
@@ -23,6 +24,8 @@ function bridge(art, x0, x1, y, rise, s) {
     if (at === 0 && x > x0 + 4 && x < x1 - 4) for (let k = 5 * s; k < arch(x) + 5 * s; k++) if ((x - Math.round(x0)) % (step * 2) === 0) art.rect(x, top + k, 2, 1, deck);
   }
 }
+
+const KINDS = /** @type {const} */ (['ogon', 'kohaku', 'tancho']);
 
 /** @param {number} width @param {number} height */
 export function createBlossom(width, height) {
@@ -102,7 +105,7 @@ export function createBlossom(width, height) {
         ctx.fillStyle = near > 0.4 ? '#ffc9d6' : '#e79bbb';
         ctx.fillRect(Math.round((x + t * speed * (0.5 + near)) % width), Math.round(y), 1 + Math.round(near * 2), 1);
       }
-      for (let i = 0; i < 3; i++) koi(ctx, t, i, width, height, shore);
+      for (let i = 0; i < 3; i++) swim(ctx, t, i, width, height, shore);
       for (let i = 0; i < 4; i++) {
         const phase = t / 5 + i * 0.26;
         const seed = Math.floor(phase) + i * 7;
@@ -120,20 +123,15 @@ export function createBlossom(width, height) {
 }
 
 /** Carpa que ronda bajo la superficie. @param {CanvasRenderingContext2D} ctx @param {number} t @param {number} i @param {number} width @param {number} height @param {number} shore */
-function koi(ctx, t, i, width, height, shore) {
+function swim(ctx, t, i, width, height, shore) {
   const a = t * (0.16 + i * 0.03) + i * 2.1;
-  const cx = width * (0.3 + i * 0.22);
-  const cy = shore + (height - shore) * (0.45 + i * 0.17);
-  const [rx, ry] = [width * 0.2, (height - shore) * 0.1];
-  const flip = Math.cos(a) > 0 ? -1 : 1;
-  for (let k = 0; k < 15; k++) {
-    const b = a - k * 0.022 * flip * flip;
-    const x = Math.round(cx + Math.cos(b) * rx);
-    const y = Math.round(cy + Math.sin(b * 2) * ry + Math.sin(t * 5 - k * 0.6) * (k / 9));
-    const w = k < 3 ? 2 : k < 9 ? 3 : k < 12 ? 2 : 4;
-    ctx.globalAlpha = 0.85;
-    ctx.fillStyle = [1, 2, 6, 7, 8].includes(k) ? '#f2603c' : i === 1 && k === 4 ? '#3a2a4a' : '#fff0e6';
-    ctx.fillRect(x, y - (w >> 1), 2, w);
-  }
+  const [rx, ry] = [width * 0.24, (height - shore) * 0.12];
+  const x = width * (0.3 + i * 0.2) + Math.cos(a) * rx;
+  const y = shore + (height - shore) * (0.42 + i * 0.17) + Math.sin(a * 2) * ry;
+  const sprite = koi(KINDS[i], Math.atan2(Math.cos(a * 2) * 2 * ry, -Math.sin(a) * rx), Math.sin(t * 3 + i) * 1.4, 0.62 + i * 0.14);
+  ctx.globalAlpha = 0.24; // sombra en el fondo
+  ctx.drawImage(sprite, Math.round(x - sprite.width / 2 + 3), Math.round(y - sprite.height / 2 + 7));
+  ctx.globalAlpha = 0.9;
+  ctx.drawImage(sprite, Math.round(x - sprite.width / 2), Math.round(y - sprite.height / 2));
   ctx.globalAlpha = 1;
 }

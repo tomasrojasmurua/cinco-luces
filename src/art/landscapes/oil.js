@@ -1,6 +1,7 @@
 /** Jardín al óleo: cada mancha es una pincelada, y el cuadro entero respira porque se repinta solo. */
 import { createRng } from '../../core/rng.js';
-import { blend, clamp, fbm, figure, gradient, noise, Painting, place, rampOf, rgb, smooth, stopsOf } from '../painting.js';
+import { cygnet, swan } from '../fauna/garden.js';
+import { blend, clamp, fbm, gradient, noise, Painting, place, rgb, smooth, stopsOf } from '../painting.js';
 import { butterfly } from './jungle.js';
 import { ripple } from './water.js';
 
@@ -92,22 +93,7 @@ export function createOil(width, height) {
     canvases.push(art.toCanvas());
   }
 
-  const feathers = rampOf('#ffffff', '#f4ecff', '#b8b4dc', '#7c84b8');
-  const swan = figure(40, 32, (art) => {
-    art.ball(17, 23, 15, 7, feathers);
-    art.limb(7, 19, 2, 14, 4, 1.2, feathers);
-    art.ball(15, 19, 11, 6, feathers);
-    art.limb(29, 21, 32, 12, 3, 2, feathers);
-    art.limb(32, 12, 28, 6, 2, 1.8, feathers);
-    art.limb(28, 6, 32, 4, 1.8, 2.2, feathers);
-    art.limb(34, 5, 37, 6.5, 1.3, 0.8, rampOf('#ff9a4a', '#d85a34'));
-    art.dot(33, 4, rgb('#1c1a2c'));
-  });
-  const cygnet = figure(15, 12, (art) => {
-    art.ball(6, 8, 5.4, 3.2, rampOf('#fff0d8', '#c8b0a4', '#8a7a90'));
-    art.ball(11, 4.5, 2.3, 2.1, rampOf('#fff0d8', '#c8b0a4', '#8a7a90'));
-    art.rect(13, 5, 2, 1, rgb('#d85a34'));
-  });
+  const family = { swan: swan(), cygnet: cygnet() };
   const wings = Array.from({ length: 5 }, (_, i) => ({ x: width * (0.14 + i * 0.18), y: height * (0.6 + ((i * 3) % 4) * 0.06), a: i * 2.1 }));
 
   return {
@@ -133,8 +119,8 @@ export function createOil(width, height) {
       const back = Math.cos(t * 0.08) < 0;
       const y = shore * 0.865 + Math.sin(t * 0.9) * 0.7;
       ripple(ctx, lead, y, (t * 0.3) % 1, '#fff6e0');
-      place(ctx, swan, lead, y, back);
-      for (let i = 0; i < 3; i++) place(ctx, cygnet, lead + (back ? 1 : -1) * (27 + i * 13) * s, y + 1 + Math.sin(t * 1.2 + i) * 0.8, back);
+      place(ctx, family.swan, lead, y, back);
+      for (let i = 0; i < 3; i++) place(ctx, family.cygnet, lead + (back ? 1 : -1) * (37 + i * 17) * s, y + 1 + Math.sin(t * 1.2 + i) * 0.8, back);
       for (const [i, w] of wings.entries()) butterfly(ctx, w.x + Math.sin(t * 0.4 + w.a) * 34, w.y + Math.sin(t * 1.1 + w.a) * 14, Math.abs(Math.sin(t * 6 + w.a)), i % 2 === 0);
     },
   };

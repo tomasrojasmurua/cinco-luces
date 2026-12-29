@@ -1,5 +1,6 @@
 /** Pintura a tinta: cerros aguados sobre papel, un sol rojo y dos carpas que nadan en el vacío. */
 import { createRng } from '../../core/rng.js';
+import { koi } from '../fauna/sea.js';
 import { blend, clamp, fbm, noise, Painting, rgb, smooth } from '../painting.js';
 import { context, createCanvas } from '../pixels.js';
 import { drift } from './water.js';
@@ -7,6 +8,7 @@ import { drift } from './water.js';
 const PAPER = rgb('#efe4cc');
 const INK = rgb('#1d1f2b');
 const RED = rgb('#c8372d');
+const KINDS = /** @type {const} */ (['beni', 'sumi']);
 
 /** Pincelada: gruesa al centro, seca y deshilachada al final. @param {Painting} art @param {[number, number][]} path @param {number} width @param {() => number} rng @param {{ color?: import('../painting.js').Color, wet?: number }} [look] */
 function brush(art, path, width, rng, { color = INK, wet = 0.9 } = {}) {
@@ -166,8 +168,12 @@ export function createInk(width, height) {
       }
       ctx.globalAlpha = 1;
       for (const { x, y, at } of blots) blot(ctx, x, y, ((t + at) % 18) / 18, 34 * s);
-      koi(ctx, width * 0.5, height * 0.76, width * 0.25, height * 0.055, t * 0.2, s, true);
-      koi(ctx, width * 0.5, height * 0.76, width * 0.25, height * 0.055, t * 0.2 + Math.PI, s, false);
+      for (const [i, kind] of KINDS.entries()) { // dos carpas que se persiguen
+        const a = t * 0.2 + i * Math.PI;
+        const [rx, ry] = [width * 0.25, height * 0.1];
+        const sprite = koi(kind, Math.atan2(Math.cos(a) * ry, -Math.sin(a) * rx), Math.sin(t * 2.6 + i) * 1.4, 1);
+        ctx.drawImage(sprite, Math.round(width * 0.5 + Math.cos(a) * rx - sprite.width / 2), Math.round(height * 0.77 + Math.sin(a) * ry - sprite.height / 2));
+      }
       boat(ctx, width * 0.62 + Math.sin(t * 0.07) * 28 * s, shore + 13 * s + Math.sin(t * 0.9), s);
     },
   };
@@ -205,29 +211,6 @@ function blot(ctx, x, y, age, size) {
       ctx.globalAlpha = alpha * (1 - age) ** 1.3;
       ctx.fillRect(Math.round(x + Math.cos(a) * r * lobe * k), Math.round(y + Math.sin(a) * r * lobe * k * 0.42), 2, 1);
     }
-  }
-  ctx.globalAlpha = 1;
-}
-
-/** Carpa que recorre un óvalo; el cuerpo sigue la curva. @param {CanvasRenderingContext2D} ctx @param {number} cx @param {number} cy @param {number} rx @param {number} ry @param {number} at @param {number} s @param {boolean} red */
-function koi(ctx, cx, cy, rx, ry, at, s, red) {
-  const length = Math.round(46 * s);
-  for (let k = length; k >= 0; k--) {
-    const u = k / length;
-    const a = at - (k / rx) * 0.95;
-    const wave = Math.sin(at * 14 - k * 0.13) * u * 4;
-    const x = cx + Math.cos(a) * rx;
-    const y = cy + Math.sin(a) * ry * 2 + wave * 0.6;
-    const half = u > 0.84 ? 1.5 + (u - 0.84) * 34 : 6.4 * Math.sin(Math.PI * Math.min(0.96, u * 0.86 + 0.16)) ** 0.8;
-    const spot = noise(k / 7, red ? 3 : 8, 21) > 0.47 || k < 4;
-    ctx.globalAlpha = u > 0.84 ? 0.6 : 0.94;
-    ctx.fillStyle = red ? (spot ? '#c8372d' : '#e26a4c') : spot ? '#23263a' : '#fff8ea';
-    const h = Math.max(1, Math.round(half * s * 1.5));
-    const [tx, ty] = [Math.abs(Math.sin(a) * rx), Math.abs(Math.cos(a) * ry * 2)]; // hacia dónde avanza
-    const [w, tall] = [Math.max(2, Math.round((h * ty) / Math.hypot(tx, ty))), Math.max(2, Math.round((h * tx) / Math.hypot(tx, ty)))];
-    ctx.fillRect(Math.round(x - w / 2), Math.round(y - tall / 2), w, tall);
-    if (Math.round(u * length) === Math.round(length * 0.27)) { ctx.globalAlpha = 0.5; ctx.fillRect(Math.round(x - 3), Math.round(y - h), 5, 3); ctx.fillRect(Math.round(x - 3), Math.round(y + h - 2), 5, 3); }
-    if (k === 5) { ctx.globalAlpha = 1; ctx.fillStyle = '#14151f'; ctx.fillRect(Math.round(x), Math.round(y - h / 2 + 1), 1, 1); ctx.fillRect(Math.round(x), Math.round(y + h / 2 - 2), 1, 1); }
   }
   ctx.globalAlpha = 1;
 }

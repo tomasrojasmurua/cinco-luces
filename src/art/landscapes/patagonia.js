@@ -1,6 +1,7 @@
 /** Torres al amanecer: granito encendido, lengas rojas, lupinos, flamencos y un cóndor que planea. */
 import { createRng } from '../../core/rng.js';
-import { blend, clamp, conifer, fbm, figure, foliage, gradient, mistBank, mountain, noise, Painting, place, rampOf, rgb, ridge, smooth, stopsOf } from '../painting.js';
+import { condor, flamingo, fox, guanaco } from '../fauna/patagonia.js';
+import { blend, clamp, conifer, fbm, foliage, gradient, mistBank, mountain, noise, Painting, place, rampOf, rgb, ridge, smooth, stopsOf } from '../painting.js';
 import { drift, ripple, Water } from './water.js';
 
 const SKY = stopsOf([[0, '#2f4f86'], [0.3, '#6f86bb'], [0.55, '#c3a2c0'], [0.78, '#f8b69c'], [1, '#ffe2b4']]);
@@ -21,53 +22,6 @@ function towers(width, shore) {
     return shore * (1 - rise * 1.28);
   });
 }
-
-/** @param {boolean} feeding */
-const flamingo = (feeding) => figure(26, 34, (art) => {
-  const [pink, leg, beak] = [rampOf('#ffe0dc', '#ff9fa6', '#e8637e', '#a03a62'), rampOf('#f58a9a', '#b04a68'), rgb('#2a1c34')];
-  art.limb(12, 20, 12, 33, 0.7, 0.6, leg);
-  art.limb(14, 20, 15, 26, 0.7, 0.6, leg);
-  art.limb(15, 26, 13, 33, 0.6, 0.6, leg);
-  art.ball(12, 17, 7, 4.4, pink);
-  art.limb(8, 16, 3, 19, 2.6, 1, pink);
-  if (feeding) {
-    art.limb(17, 15, 21, 17, 1.6, 1.3, pink); art.limb(21, 17, 21, 27, 1.3, 1.1, pink); art.ball(21, 28, 2, 1.8, pink); art.rect(20, 30, 2, 2, beak);
-  } else {
-    art.limb(17, 15, 20, 10, 1.7, 1.3, pink); art.limb(20, 10, 17, 5, 1.3, 1.2, pink); art.limb(17, 5, 20, 3, 1.2, 1.2, pink); art.ball(21, 3.5, 2.2, 1.9, pink); art.rect(23, 4, 2, 2, rgb('#ffe9c8')); art.rect(24, 5, 1, 2, beak); art.dot(21, 3, beak);
-  }
-});
-
-/** @param {number} wing −1 a 1 */
-const condor = (wing) => figure(58, 24, (art) => {
-  const [black, white] = [rampOf('#5a5f78', '#2a2c40', '#12131f'), rampOf('#ffffff', '#c9c4d6')];
-  for (const side of [-1, 1]) {
-    for (let k = 0; k < 25; k++) {
-      const y = 11 - Math.sin(k / 16) * 5 * wing - k * 0.08;
-      const deep = 5.5 - k * 0.1;
-      for (let j = 0; j < deep; j++) if (k < 20 || j % 2 === 0) art.dot(29 + side * (k + 2), y + j, j < 1.6 && k < 18 ? white[k > 12 ? 1 : 0] : black[j < 3 ? 1 : 2]);
-    }
-  }
-  art.ball(29, 13, 3, 5.5, black);
-  art.rect(27, 8, 5, 1, white[0]);
-  art.ball(29, 6.5, 1.6, 1.8, rampOf('#f0a08a', '#a8505a'));
-});
-
-/** Zorro culpeo sentado. */
-const fox = () => figure(30, 32, (art) => {
-  const [fur, cream, dark] = [rampOf('#ffc27a', '#d8803f', '#8f4a34', '#4a2834'), rampOf('#fff4de', '#e0c0a0'), rgb('#2a1a26')];
-  art.limb(8, 27, 2, 21, 4, 2.4, fur);
-  art.ball(2.5, 19.5, 2.4, 2.4, rampOf('#5a4048', dark.length ? '#2a1a26' : '#2a1a26'));
-  art.ball(13, 23, 6.5, 8, fur);
-  art.limb(17, 19, 18, 30, 2.2, 1.4, fur);
-  art.ball(17.5, 19, 2.4, 5, cream);
-  art.limb(14, 27, 14, 30, 2.4, 1.5, fur);
-  art.ball(18, 10.5, 5.6, 4.8, fur);
-  art.polygon([[13, 8], [13, 1], [17, 6]], () => fur[1]);
-  art.polygon([[19, 6], [23, 1], [23, 8]], () => fur[1]);
-  art.dot(14, 5, dark); art.dot(22, 5, dark);
-  art.ball(22, 12.5, 3.4, 2.2, cream);
-  art.rect(25, 11, 2, 1, dark); art.rect(20, 9, 1, 2, dark); art.rect(16, 9, 1, 2, dark);
-});
 
 /** @param {number} width @param {number} height */
 export function createPatagonia(width, height) {
@@ -139,8 +93,8 @@ export function createPatagonia(width, height) {
   const still = art.toCanvas();
   const water = new Water(width, height, shore, { far: 'rgba(120,196,206,.34)', near: 'rgba(16,82,108,.84)', glint: '#fff0dc', calm: 0.9, clarity: 0.9 });
   const banks = [mistBank(width * 2, Math.round(30 * s), '#ffd8c8', 81, 0.7), mistBank(width * 2, Math.round(18 * s), '#ffe6d6', 83, 0.7)];
-  const birds = { feeding: flamingo(true), upright: flamingo(false), condor: [-0.7, -0.2, 0.5].map(condor), fox: fox() };
-  const flock = Array.from({ length: 6 }, (_, i) => ({ x: width * (0.36 + i * 0.075 + rng() * 0.03), y: shore + (5 + rng() * 22) * s, phase: rng() * 9, flip: rng() < 0.4 }));
+  const birds = { feeding: flamingo(true), upright: flamingo(false), condor: [-0.6, 0.15, 0.7].map(condor), fox: fox(), guanaco: guanaco(false) };
+  const flock = Array.from({ length: 4 }, (_, i) => ({ x: width * (0.36 + i * 0.125 + rng() * 0.04), y: shore + (5 + rng() * 22) * s, phase: rng() * 9, flip: rng() < 0.4 }));
 
   return {
     shore,
@@ -153,7 +107,8 @@ export function createPatagonia(width, height) {
       place(ctx, birds.condor[beat], width * (0.55 + Math.cos(a) * 0.32), shore * (0.24 + Math.sin(a * 1.7) * 0.07), Math.sin(a) > 0);
       place(ctx, birds.condor[1], width * (0.4 - Math.cos(a * 0.8 + 2) * 0.3), shore * (0.17 + Math.sin(a) * 0.04));
       drift(ctx, banks[1], shore - 14 * s, -t * 3, 0.75);
-      place(ctx, birds.fox, width * 0.19, bank(width * 0.19) + 5);
+      place(ctx, birds.fox, width * 0.17, bank(width * 0.17) + 7);
+      place(ctx, birds.guanaco, width * 0.9, bank(width * 0.9) + 8, true);
       water.draw(ctx, t);
       for (const { x, y, phase, flip } of flock) {
         const pose = Math.sin(t * 0.35 + phase) > 0 ? birds.feeding : birds.upright;

@@ -2,7 +2,7 @@
  * Guarda el juego completo en el teléfono: abre al instante, también sin internet.
  * VERSION y FILES los escribe `npm run stamp`; al cambiar, el navegador baja la versión nueva entera.
  */
-const VERSION = '69446a339c';
+const VERSION = 'aa26b88064';
 const FILES = [
   './assets/farol.ttf',
   './assets/icon-192.png',
@@ -15,6 +15,11 @@ const FILES = [
   './src/ai/banter.js',
   './src/ai/bot.js',
   './src/art/avatars.js',
+  './src/art/fauna/garden.js',
+  './src/art/fauna/jungle.js',
+  './src/art/fauna/patagonia.js',
+  './src/art/fauna/savanna.js',
+  './src/art/fauna/sea.js',
   './src/art/frames.js',
   './src/art/icons.js',
   './src/art/landscapes/abyss.js',
@@ -42,6 +47,7 @@ const FILES = [
   './src/art/pixels.js',
   './src/art/scene-worker.js',
   './src/art/scene.js',
+  './src/art/sculpt.js',
   './src/art/sky-lantern.js',
   './src/art/stage.js',
   './src/art/stickers.js',

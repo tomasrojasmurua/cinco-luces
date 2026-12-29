@@ -1,58 +1,13 @@
 /** Cascada en la selva: tucán, mariposas azules, un colibrí y carpinchos que no se apuran por nada. */
 import { createRng } from '../../core/rng.js';
-import { blend, clamp, fbm, figure, foliage, frond, gradient, leaf, mistBank, noise, Painting, place, rampOf, rgb, smooth, stones, stopsOf } from '../painting.js';
+import { capybara, chick, hummingbird, toucan } from '../fauna/jungle.js';
+import { blend, clamp, fbm, foliage, frond, gradient, leaf, mistBank, noise, Painting, place, rampOf, rgb, smooth, stones, stopsOf } from '../painting.js';
 import { lily } from './lagoon.js';
 import { drift, ripple, Water } from './water.js';
 
 const AIR = stopsOf([[0, '#2f8a7c'], [0.25, '#7fcfa0'], [0.5, '#e2f6bc'], [0.8, '#a8dca0'], [1, '#5aa880']]);
 const LUSH = rampOf('#d6f28a', '#7cc85a', '#2f8a50', '#125044', '#0a2f36');
 const DEEP = rampOf('#5fae62', '#277050', '#0f4440', '#082a32');
-
-/** @param {number} chew */
-const capybara = (chew) => figure(50, 34, (art) => {
-  const [fur, dark] = [rampOf('#e8b078', '#b87a4a', '#7a4a38', '#452a30'), rgb('#26181e')];
-  for (const x of [12, 17, 32, 36]) art.limb(x, 24, x, 32, 2.6, 2, fur);
-  art.ball(22, 19, 18, 11, fur);
-  art.ball(8, 20, 6, 9, fur);
-  art.ball(38, 13, 8, 7, fur);
-  art.ball(44, 15 + chew, 5, 5, fur);
-  art.rect(47, 12 + chew, 2, 2, dark);
-  art.rect(45, 18 + chew, 3, 1, dark);
-  art.rect(38, 10, 3, 1, dark); // ojos cerrados: está en paz
-  art.ball(34, 6, 2.4, 2.4, fur);
-  art.dot(34, 6, dark);
-  for (let i = 0; i < 26; i++) art.dot(8 + ((i * 7) % 27), 11 + ((i * 5) % 13), fur[2], 0.35);
-});
-
-const chick = () => figure(9, 8, (art) => {
-  art.ball(4, 4.5, 3.4, 3, rampOf('#fff6b0', '#ffd24a', '#d8922c'));
-  art.rect(7, 4, 2, 1, rgb('#f07a34')); art.dot(5, 3, rgb('#26181e'));
-});
-
-/** @param {number} tilt */
-const toucan = (tilt) => figure(40, 44, (art) => {
-  const [black, bill] = [rampOf('#5a6a7c', '#26303e', '#10151e'), rampOf('#ffe06a', '#ff9f3a', '#e05a2c')];
-  art.limb(13, 28, 9, 42, 3, 2, black);
-  art.ball(15, 21, 7.5, 11, black);
-  art.ball(19, 16, 5, 6, rampOf('#ffffff', '#ffe9a0', '#f0b84a'));
-  art.rect(16, 22, 6, 2, rgb('#e8463c'));
-  art.ball(18, 9 + tilt, 6, 5.6, black);
-  art.ball(20, 8 + tilt, 2.6, 2.6, rampOf('#a8f0ff', '#3aa8d8'));
-  art.rect(20, 7 + tilt, 2, 2, rgb('#10151e'));
-  for (let k = 0; k < 16; k++) for (let j = 0; j < 6.4 - Math.max(0, k - 9) * 0.7; j++) art.dot(23 + k, 6 + tilt + j + k * k * 0.018, k > 13 ? rgb('#26181e') : j < 2 ? bill[0] : j < 4.4 ? bill[1] : bill[2]);
-  art.rect(13, 32, 2, 3, rgb('#5a8ad0')); art.rect(17, 32, 2, 3, rgb('#5a8ad0'));
-});
-
-const hummingbird = (/** @type {number} */ wing) => figure(22, 18, (art) => {
-  const body = rampOf('#c8ffb0', '#2fc88a', '#0f7a78', '#0c3c50');
-  art.limb(9, 11, 4, 15, 2, 0.8, body);
-  art.ball(10.5, 9, 3.6, 4, body);
-  art.ball(13, 6, 2.8, 2.6, body);
-  art.rect(13, 8, 2, 2, rgb('#ff5a7a'));
-  for (let k = 0; k < 6; k++) art.dot(15 + k, 6 - k * 0.2, rgb('#26181e'));
-  art.dot(14, 5, rgb('#10151e'));
-  for (let k = 0; k < 9; k++) art.rect(9 - k * 0.7, 8 - k * 0.8 * wing, 3, 1, rgb(k % 2 ? '#d8fff0' : '#a0e8d8'));
-});
 
 /** @param {number} width @param {number} height */
 export function createJungle(width, height) {
@@ -159,11 +114,11 @@ export function createJungle(width, height) {
       ctx.globalAlpha = 1;
       drift(ctx, banks[0], shore * 0.52, t * 2.4, 0.7);
       drift(ctx, banks[1], shore - 21 * s, -t * 3.4, 0.75);
-      place(ctx, animals.toucan[Math.sin(t * 0.8) > 0.55 ? 1 : 0], perch.x, perch.y + 9);
-      const herd = width * 0.29;
+      place(ctx, animals.toucan[Math.sin(t * 0.8) > 0.55 ? 1 : 0], perch.x + 5, perch.y + 17);
+      const herd = width * 0.25;
       place(ctx, animals.capybara[Math.sin(t * 3) > 0.4 ? 1 : 0], herd, shore + 1);
-      place(ctx, animals.chick, herd - 5, shore - 24 + (Math.sin(t * 2.2) > 0.9 ? -1 : 0));
-      place(ctx, animals.capybara[0], width * 0.86, shore + 2, true);
+      place(ctx, animals.chick, herd - 9, shore - 36 + (Math.sin(t * 2.2) > 0.9 ? -1 : 0));
+      place(ctx, animals.capybara[0], width * 0.87, shore + 2, true);
       const hover = { x: width * 0.8 + Math.sin(t * 0.6) * 22 * s, y: shore * 0.62 + Math.sin(t * 1.3) * 7 };
       place(ctx, animals.hummingbird[Math.floor(t * 18) % 3], hover.x, hover.y, Math.cos(t * 0.6) < 0);
       for (const m of morphos) {

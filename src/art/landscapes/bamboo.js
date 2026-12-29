@@ -1,6 +1,7 @@
 /** Bosque de bambú: luz que baja en diagonal, un arroyo y luciérnagas entre las cañas. */
 import { createRng } from '../../core/rng.js';
-import { blend, clamp, foliage, gradient, mistBank, noise, Painting, rgb, smooth, stoneLantern, stopsOf } from '../painting.js';
+import { panda } from '../fauna/garden.js';
+import { blend, clamp, foliage, gradient, mistBank, noise, Painting, place, rgb, smooth, stoneLantern, stopsOf } from '../painting.js';
 import { lily } from './lagoon.js';
 import { drift, ripple, Water } from './water.js';
 
@@ -39,41 +40,6 @@ function sprig(art, x, y, size, haze, rng) {
       art.rect(x + Math.cos(angle) * k, y + Math.sin(angle) * k * 0.8, w, 1, color);
     }
   }
-}
-
-/** Panda que mastica sin apuro. @param {CanvasRenderingContext2D} ctx @param {number} x @param {number} y @param {number} t */
-function panda(ctx, x, y, t) {
-  const chew = Math.sin(t * 5) > 0 ? 1 : 0;
-  const blob = (/** @type {number} */ cx, /** @type {number} */ cy, /** @type {number} */ rx, /** @type {number} */ ry, /** @type {string} */ c) => {
-    ctx.fillStyle = c;
-    for (let dy = -ry; dy <= ry; dy++) {
-      const half = Math.round(rx * Math.sqrt(1 - (dy / (ry + 0.5)) ** 2));
-      ctx.fillRect(x + cx - half, y + cy + dy, half * 2 + 1, 1);
-    }
-  };
-  blob(0, -8, 10, 8, '#d9dfd2');
-  blob(-1, -9, 8, 7, '#fbfdf2');
-  blob(-7, -2, 4, 3, '#26303a');
-  blob(7, -2, 4, 3, '#1c252f');
-  blob(0, -13, 9, 3, '#26303a');
-  blob(-7, -27, 3, 3, '#26303a');
-  blob(7, -27, 3, 3, '#1c252f');
-  blob(0, -20, 9, 7, '#d9dfd2');
-  blob(-1, -21, 8, 6, '#fbfdf2');
-  blob(-4, -20, 2, 2, '#26303a');
-  blob(4, -20, 2, 2, '#26303a');
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(x - 4, y - 21, 1, 1);
-  ctx.fillRect(x + 4, y - 21, 1, 1);
-  ctx.fillStyle = '#26303a';
-  ctx.fillRect(x - 1, y - 17, 3, 1);
-  ctx.fillRect(x - 1, y - 15 + chew, 3, 1);
-  ctx.fillStyle = '#5f9f52'; // su merienda
-  for (let k = 0; k < 13; k++) ctx.fillRect(x + 3 + k, y - 15 - Math.round(k * 0.7) + chew, 1, 2);
-  ctx.fillStyle = '#c8ec84';
-  ctx.fillRect(x + 13, y - 26 + chew, 4, 1);
-  ctx.fillRect(x + 15, y - 22 + chew, 4, 1);
-  blob(9, -12, 3, 2, '#1c252f');
 }
 
 /** @param {number} width @param {number} height */
@@ -127,6 +93,7 @@ export function createBamboo(width, height) {
   foliage(art, width * 0.97, shore - 2, 24 * s, 10 * s, MOSS, rng, 2.1);
 
   const still = art.toCanvas();
+  const bear = [panda(0), panda(1)];
   const water = new Water(width, height, shore, { far: 'rgba(120,170,110,.18)', near: 'rgba(9,46,50,.82)', glint: '#f4ffd0', calm: 1.1, clarity: 0.9 });
   const banks = [mistBank(width * 2, Math.round(40 * s), '#e9f5c0', 41, 0.6), mistBank(width * 2, Math.round(24 * s), '#d3ecb4', 47, 0.65)];
   const flies = Array.from({ length: Math.round(width / 9) }, () => ({ x: rng() * width, y: shore * (0.3 + rng() * 0.8), a: rng() * 9, b: rng() * 9, r: 7 + rng() * 17 }));
@@ -147,7 +114,7 @@ export function createBamboo(width, height) {
         const seed = Math.floor(phase) + i * 9;
         ripple(ctx, ((seed * 47) % 100) / 100 * width, shore + (0.15 + ((seed * 29) % 75) / 100) * (height - shore), (phase % 1) * 1.8, '#eaffd0');
       }
-      panda(ctx, Math.round(width * 0.56), Math.round(shore - 1), t);
+      place(ctx, bear[Math.sin(t * 5) > 0 ? 1 : 0], width * 0.55, shore + 1);
       for (const { x, y, fall, sway } of leaves) {
         const ly = (y + t * fall) % (height + 8) - 4;
         const turn = Math.sin(t * 2 + sway * 2);

@@ -1,6 +1,7 @@
 /** Noche polar: auroras sobre la nieve, un lago helado y una cabaña que espera. */
 import { createRng } from '../../core/rng.js';
-import { blend, conifer, gradient, mistBank, mountain, noise, Painting, rgb, ridge, stopsOf } from '../painting.js';
+import { reindeer } from '../fauna/garden.js';
+import { blend, conifer, gradient, mistBank, mountain, noise, Painting, place, rgb, ridge, stopsOf } from '../painting.js';
 import { context, createCanvas } from '../pixels.js';
 import { drift, Water } from './water.js';
 
@@ -62,6 +63,7 @@ export function createAurora(width, height) {
   for (let n = 0; n < 7; n++) conifer(art, (n < 4 ? rng() * 0.17 : 0.9 + rng() * 0.1) * width, shore - 1, (44 + rng() * 36) * s, PINE.map((c) => blend(c, [6, 16, 34], 0.3)), rng, SNOW);
 
   const painted = art.toCanvas();
+  const deer = [reindeer(false), reindeer(true)];
   // Recorta el cielo de la pintura para poder intercalar la aurora
   const land = createCanvas(width, height);
   const skyline = skylineOf(art, bare, width, shore);
@@ -129,6 +131,8 @@ export function createAurora(width, height) {
       }
       ctx.globalAlpha = 1;
       drift(ctx, banks[0], shore * 0.72, t * 2, 0.7);
+      place(ctx, deer[Math.sin(t * 0.27) > 0.3 ? 1 : 0], width * 0.3, shore - 2 * s);
+      place(ctx, deer[Math.sin(t * 0.21 + 2) > 0 ? 1 : 0], width * 0.49, shore + 1, true);
       drift(ctx, banks[1], shore - 13 * s, -t * 2.8, 0.75);
       water.draw(ctx, t);
       ctx.fillStyle = '#cfeaf5';

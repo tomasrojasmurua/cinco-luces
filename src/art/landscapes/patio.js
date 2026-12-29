@@ -1,34 +1,13 @@
 /** Patio de arcos: estuco rosado, buganvilias, una alberca quieta y un gato que cuida la siesta. */
 import { createRng } from '../../core/rng.js';
-import { blend, clamp, figure, fbm, foliage, frond, gradient, leaf, noise, Painting, place, rampOf, rgb, smooth, stopsOf } from '../painting.js';
+import { dove, sittingCat } from '../fauna/garden.js';
+import { blend, clamp, fbm, foliage, frond, gradient, leaf, noise, Painting, place, rampOf, rgb, smooth, stopsOf } from '../painting.js';
 import { ripple, Water } from './water.js';
 
 const SKY = stopsOf([[0, '#8a8ad8'], [0.4, '#d8a4d8'], [0.72, '#ffb8a8'], [1, '#ffe4b0']]);
 const WALL = rampOf('#ffe0c4', '#f7ae98', '#d87c84', '#94527c', '#5a3868');
 const BLOOM = rampOf('#ffc0e4', '#ff5cb0', '#d02c8c', '#7c1c6c');
 const GREEN = rampOf('#c8e08a', '#6cae6c', '#2c7464', '#1c4454');
-
-const cat = (/** @type {number} */ tail) => figure(34, 38, (art) => {
-  const [fur, dark] = [rampOf('#ffffff', '#fbe8dc', '#d8b0b4', '#9c7494'), rgb('#3a2440')];
-  art.limb(8, 33, 2 + tail, 26, 2.2, 1.8, fur);
-  art.limb(2 + tail, 26, 5 + tail * 2, 18, 1.8, 1.4, rampOf('#ffb070', '#e07a4a'));
-  art.ball(14, 28, 8, 9, fur);
-  art.limb(19, 22, 20, 36, 2.8, 1.8, fur);
-  art.limb(15, 32, 16, 36, 2.6, 1.8, fur);
-  art.ball(13, 23, 4, 4, rampOf('#ffb070', '#e07a4a'));
-  art.polygon([[14, 11], [14, 3], [19, 8]], () => rgb('#ffb070'));
-  art.polygon([[20, 8], [25, 3], [25, 11]], () => fur[1]);
-  art.ball(19.5, 13, 6.4, 5.6, fur);
-  art.rect(17, 13, 2, 1, dark); art.rect(22, 13, 2, 1, dark); art.dot(20, 15, rgb('#f07a8a')); art.dot(21, 15, rgb('#f07a8a'));
-});
-
-const dove = (/** @type {number} */ wing) => figure(24, 20, (art) => {
-  const white = rampOf('#ffffff', '#f4e8ff', '#b8a4d0');
-  art.limb(5, 11, 15, 10, 1.4, 3, white);
-  art.ball(18, 8.5, 2.6, 2.4, white);
-  art.rect(20, 9, 2, 1, rgb('#ff9a6a'));
-  for (let k = 0; k < 9; k++) art.rect(9 - k * 0.5, 9 - k * wing, 6 - k * 0.4, 1, white[k > 5 ? 2 : k > 2 ? 1 : 0]);
-});
 
 /** @param {number} width @param {number} height */
 export function createPatio(width, height) {
@@ -125,7 +104,7 @@ export function createPatio(width, height) {
 
   const still = art.toCanvas();
   const water = new Water(width, height, shore, { far: 'rgba(120,210,214,.26)', near: 'rgba(36,96,142,.8)', glint: '#fff2dc', calm: 0.55, clarity: 0.9 });
-  const pets = { cat: [cat(0), cat(1.5)], dove: [1, 0.2, -0.7].map(dove) };
+  const pets = { cat: [sittingCat(0), sittingCat(1.5)], dove: [1, 0.1, -0.8].map(dove) };
   const petals = Array.from({ length: 24 }, () => ({ x: rng() * width, y: rng() * height, fall: 6 + rng() * 7, sway: rng() * 9 }));
   const floating = Array.from({ length: 34 }, () => ({ x: rng() * width, y: shore + 5 + rng() * (height - shore), speed: 0.6 + rng() }));
 
@@ -140,7 +119,7 @@ export function createPatio(width, height) {
         const x = ((t * 16 + i * 31) % (width + 160)) - 60;
         place(ctx, pets.dove[Math.floor(t * 7 + i) % 3], x, shore * (0.24 + i * 0.045) + Math.sin(t * 0.9 + i * 2) * 8);
       }
-      place(ctx, pets.cat[Math.sin(t * 0.9) > 0.2 ? 1 : 0], cx - 34 * s, shore - 14 * s);
+      place(ctx, pets.cat[Math.sin(t * 0.9) > 0.2 ? 1 : 0], cx - 30 * s, shore - 12 * s);
       water.draw(ctx, t);
       ctx.fillStyle = '#c8f4f0'; // red de luz en el fondo
       for (let i = 0; i < width * 0.8; i++) {

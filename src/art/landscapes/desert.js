@@ -1,7 +1,7 @@
 /** Desierto florido: la Vía Láctea sobre el volcán, y el suelo que florece una vez cada tantos años. */
 import { createRng } from '../../core/rng.js';
+import { guanaco } from '../fauna/patagonia.js';
 import { blend, clamp, fbm, gradient, mistBank, mountain, noise, Painting, rgb, ridge, smooth, stopsOf } from '../painting.js';
-import { Pixels } from '../pixels.js';
 import { drift } from './water.js';
 
 const SKY = stopsOf([[0, '#0a0a2c'], [0.35, '#1c1a55'], [0.6, '#4b2f79'], [0.8, '#a34d83'], [0.93, '#ee8a72'], [1, '#ffc785']]);
@@ -32,32 +32,6 @@ function cactus(art, x, y, h, rng) {
     for (let k = 0; k < reach; k++) art.rect(x + side * (w / 2 + k) - 1, at, 2, Math.round(w * 0.7), side > 0 ? mid : lit);
     column(x + side * (w / 2 + reach), at + w * 0.7, at - h * (0.2 + rng() * 0.24), Math.round(w * 0.8));
   }
-}
-
-/** Guanaco, dibujado con lomos redondos y luz desde el ocaso. @param {boolean} grazing */
-function guanaco(grazing) {
-  const art = new Pixels(40, 46);
-  const [glow, coat, shade, belly, face] = ['#ffb884', '#c97b50', '#95503f', '#f6e2c8', '#6d4444'];
-  const blob = (/** @type {number} */ cx, /** @type {number} */ cy, /** @type {number} */ rx, /** @type {number} */ ry, /** @type {string[]} */ [top, mid, low]) => {
-    for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) {
-      if ((x / (rx + 0.4)) ** 2 + (y / (ry + 0.4)) ** 2 <= 1) art.set(cx + x, cy + y, y < -ry * 0.45 ? top : y > ry * 0.4 ? low : mid);
-    }
-  };
-  for (const [x, far] of [[9, 1], [25, 1], [7, 0], [23, 0]]) art.rect(x, 29, 2, 15, far ? shade : coat).rect(x, 34, 1, 9, far ? face : belly).rect(x, 43, 3, 1, face);
-  blob(17, 25, 12, 6, [glow, coat, belly]);
-  blob(6, 23, 4, 5, [glow, coat, shade]);
-  blob(26, 24, 5, 6, [glow, coat, belly]);
-  art.rect(1, 22, 2, 6, coat).set(1, 27, shade);
-  if (grazing) {
-    for (let k = 0; k < 15; k++) art.rect(28 + Math.round(k * 0.35), 24 + k, 4, 1, coat).set(31 + Math.round(k * 0.35), 24 + k, belly);
-    blob(35, 40, 3, 2, [face, face, shade]);
-    art.rect(31, 36, 1, 3, coat).rect(33, 35, 1, 3, glow);
-  } else {
-    for (let k = 0; k < 17; k++) art.rect(27 + Math.round(k * 0.25), 23 - k, 4, 1, coat).set(30 + Math.round(k * 0.25), 23 - k, belly).set(27 + Math.round(k * 0.25), 23 - k, glow);
-    blob(33, 5, 3, 2, [face, face, shade]);
-    art.rect(35, 5, 3, 2, face).set(37, 6, belly).rect(30, 0, 1, 4, coat).rect(32, 0, 1, 4, glow).set(34, 4, '#1a1020');
-  }
-  return art.toCanvas();
 }
 
 /** @param {number} width @param {number} height */
@@ -154,10 +128,10 @@ export function createDesert(width, height) {
       }
       meteor(ctx, t, width, shore);
       drift(ctx, banks[0], shore * 0.86, t * 2.2, 0.7);
-      ctx.drawImage(Math.sin(t * 0.3) > 0.1 ? herd.grazing : herd.watching, Math.round(width * 0.36), Math.round(shore + 7 * s - 44));
+      ctx.drawImage(Math.sin(t * 0.3) > 0.1 ? herd.grazing : herd.watching, Math.round(width * 0.29), Math.round(shore + 9 * s - 60));
       ctx.save(); // el segundo mira hacia el otro lado
       ctx.scale(-1, 1);
-      ctx.drawImage(Math.sin(t * 0.23 + 2) > 0.3 ? herd.grazing : herd.watching, -Math.round(width * 0.68), Math.round(shore + 14 * s - 44));
+      ctx.drawImage(Math.sin(t * 0.23 + 2) > 0.3 ? herd.grazing : herd.watching, -Math.round(width * 0.74), Math.round(shore + 19 * s - 60));
       ctx.restore();
       drift(ctx, banks[1], shore - 9 * s, -t * 3, 0.55);
       for (const { x, y, a, speed } of pollen) {

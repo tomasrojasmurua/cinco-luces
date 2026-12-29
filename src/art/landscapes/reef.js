@@ -1,7 +1,8 @@
 /** Arrecife: jardín de corales bajo el sol, con tortuga, mantarraya y cardúmenes que van y vienen. */
 import { createRng } from '../../core/rng.js';
 import { blend, branch, clamp, fbm, foliage, gradient, noise, Painting, place, rampOf, rgb, smooth, stones, stopsOf } from '../painting.js';
-import { bubbles, drowned, fish, manta, sunbeams, turtle } from './sea-life.js';
+import { FISH, fish, manta, turtle } from '../fauna/sea.js';
+import { bubbles, drowned, sunbeams } from './sea-life.js';
 
 const SEA = stopsOf([[0, '#c8fff0'], [0.07, '#6fe4e0'], [0.28, '#2bb0d0'], [0.6, '#1878b0'], [1, '#12497e']]);
 const CORALS = [
@@ -119,8 +120,7 @@ export function createReef(width, height) {
   const still = art.toCanvas();
   const life = {
     turtle: turtle(), manta: manta(),
-    gold: fish(11, rampOf('#fff8b0', '#ffd23e', '#e0902c')), blue: fish(18, rampOf('#a8dcff', '#2f78f0', '#1c3ca0', '#141c50'), { fin: '#ffd23e', tall: 0.6 }),
-    clown: fish(16, rampOf('#ffd08a', '#ff8534', '#d04a24'), { stripes: '#fff8ee', tall: 0.62 }), angel: fish(23, rampOf('#fffbe0', '#ffe27a', '#e8a83e'), { stripes: '#2a2c4c', tall: 0.95 }),
+    gold: fish(0.5, FISH.gold), blue: fish(0.72, FISH.tang), clown: fish(0.66, FISH.clown), angel: fish(0.9, FISH.angel),
   };
   const school = Array.from({ length: 24 }, () => ({ dx: rng() * 88 - 44, dy: rng() * 44 - 22, phase: rng() * 9 }));
   const kelp = Array.from({ length: Math.round(width / 11) }, (_, i) => ({ x: i % 2 ? rng() * width * 0.24 : width * (0.78 + rng() * 0.22), y: height * (0.6 + rng() * 0.34), h: (44 + rng() * 74) * s, phase: rng() * 9, warm: rng() < 0.3 }));
