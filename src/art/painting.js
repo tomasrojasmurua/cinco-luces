@@ -69,12 +69,27 @@ export function fbm(x, y, seed, octaves = 4) {
   return sum / total;
 }
 
+/** Piedras: tono propio de cada bloque y cercanía a la grieta (0 en el borde). @param {number} x @param {number} y @param {number} seed @returns {[number, number]} */
+export function stones(x, y, seed) {
+  const [cx, cy] = [Math.floor(x), Math.floor(y)];
+  let [first, second, shade] = [9, 9, 0];
+  for (let j = -1; j <= 1; j++) {
+    for (let i = -1; i <= 1; i++) {
+      const d = Math.hypot(cx + i + hash(cx + i, cy + j, seed) - x, cy + j + hash(cx + i, cy + j, seed + 9) - y);
+      if (d < first) [second, first, shade] = [first, d, hash(cx + i, cy + j, seed + 21)];
+      else if (d < second) second = d;
+    }
+  }
+  return [shade, second - first];
+}
+
 export class Painting {
-  /** @param {number} width @param {number} height */
-  constructor(width, height) {
-    this.width = width;
-    this.height = height;
-    this.data = new Float32Array(width * height * 3);
+  /** @param {number} width @param {number} height @param {{ clear?: boolean }} [options] `clear`: fondo transparente, para figuras sueltas */
+  constructor(width, height, { clear = false } = {}) {
+    this.width = Math.ceil(width);
+    this.height = Math.ceil(height);
+    this.data = new Float32Array(this.width * this.height * 3);
+    this.cover = clear ? new Uint8Array(this.width * this.height) : null;
   }
 
   /** @param {number} x @param {number} y @param {Color} color @param {number} [alpha] */
@@ -82,8 +97,12 @@ export class Painting {
     x |= 0;
     y |= 0;
     if (x < 0 || y < 0 || x >= this.width || y >= this.height) return;
-    const i = (y * this.width + x) * 3;
-    for (let c = 0; c < 3; c++) this.data[i + c] += (color[c] - this.data[i + c]) * alpha;
+    const at = y * this.width + x;
+    if (this.cover && !this.cover[at]) {
+      this.cover[at] = 1;
+      alpha = 1;
+    }
+    for (let c = 0, i = at * 3; c < 3; c++, i++) this.data[i] += (color[c] - this.data[i]) * alpha;
   }
 
   /** Suma luz sin tapar lo que hay debajo. @param {number} cx @param {number} cy @param {number} radius @param {Color} color @param {number} power */
@@ -146,13 +165,60 @@ export class Painting {
       for (let x = 0; x < this.width; x++, i += 3, o += 4) {
         const threshold = bayer(x, y);
         for (let c = 0; c < 3; c++) image.data[o + c] = Math.floor(this.data[i + c] / TONE_STEP + threshold) * TONE_STEP;
-        image.data[o + 3] = 255;
+        image.data[o + 3] = this.cover && !this.cover[o >> 2] ? 0 : 255;
       }
     }
     ctx.putImageData(image, 0, 0);
     return canvas;
   }
+
+  /** @param {number} x @param {number} y @returns {Color} */
+  at(x, y) {
+    const i = (Math.min(this.height - 1, Math.max(0, y | 0)) * this.width + Math.min(this.width - 1, Math.max(0, x | 0))) * 3;
+    return [this.data[i], this.data[i + 1], this.data[i + 2]];
+  }
+
+  /** Miembro redondeado que se afina: patas, cuellos, colas. @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1 @param {number} r0 @param {number} r1 @param {Color[]} ramp @param {number} [light] */
+  limb(x0, y0, x1, y1, r0, r1, ramp, light = -1) {
+    const r = Math.max(r0, r1);
+    const length = (x1 - x0) ** 2 + (y1 - y0) ** 2 || 1;
+    for (let y = Math.floor(Math.min(y0, y1) - r); y <= Math.max(y0, y1) + r; y++) {
+      for (let x = Math.floor(Math.min(x0, x1) - r); x <= Math.max(x0, x1) + r; x++) {
+        const u = clamp(((x + 0.5 - x0) * (x1 - x0) + (y + 0.5 - y0) * (y1 - y0)) / length);
+        const width = r0 + (r1 - r0) * u;
+        const nx = (x + 0.5 - x0 - (x1 - x0) * u) / width;
+        const ny = (y + 0.5 - y0 - (y1 - y0) * u) / width;
+        if (nx * nx + ny * ny <= 1) this.dot(x, y, tone(ramp, 0.42 - nx * light * -0.34 + ny * 0.36));
+      }
+    }
+  }
+
+  /** Relleno de un polígono. @param {[number, number][]} points @param {(x: number, y: number) => Color} paint @param {number} [alpha] */
+  polygon(points, paint, alpha = 1) {
+    const ys = points.map((p) => p[1]);
+    for (let y = Math.max(0, Math.floor(Math.min(...ys))); y <= Math.min(this.height - 1, Math.max(...ys)); y++) {
+      /** @type {number[]} */
+      const cuts = [];
+      for (let i = 0; i < points.length; i++) {
+        const [ax, ay] = points[i];
+        const [bx, by] = points[(i + 1) % points.length];
+        if (ay <= y !== by <= y) cuts.push(ax + ((y - ay) / (by - ay)) * (bx - ax));
+      }
+      cuts.sort((a, b) => a - b);
+      for (let i = 0; i + 1 < cuts.length; i += 2) for (let x = Math.round(cuts[i]); x < cuts[i + 1]; x++) this.dot(x, y, paint(x, y), alpha);
+    }
+  }
 }
+
+/** Color de una escala, de claro (0) a oscuro (1). @param {Color[]} ramp @param {number} t @returns {Color} */
+export function tone(ramp, t) {
+  const at = clamp(t) * (ramp.length - 1);
+  const i = Math.min(ramp.length - 2, Math.floor(at));
+  return blend(ramp[i], ramp[i + 1], at - i);
+}
+
+/** @param {...string} hexes @returns {Color[]} */
+export const rampOf = (...hexes) => hexes.map(rgb);
 
 /* ---------- Naturaleza ---------- */
 
@@ -283,4 +349,70 @@ export function mistBank(width, height, color, seed, density = 1) {
   }
   ctx.putImageData(image, 0, 0);
   return canvas;
+}
+
+/** Hoja ancha que se arquea, con nervio central. @param {Painting} art @param {number} x @param {number} y @param {number} angle @param {number} length @param {number} width @param {Color[]} ramp @param {number} [droop] */
+export function leaf(art, x, y, angle, length, width, ramp, droop = 0.6) {
+  let [cx, cy, a] = [x, y, angle];
+  const down = Math.cos(angle) >= 0 ? 1 : -1;
+  for (let k = 0; k < length; k += 0.7) {
+    const u = k / length;
+    const half = width * Math.sin(Math.PI * u ** 0.75) * 0.5;
+    const [nx, ny] = [-Math.sin(a), Math.cos(a)];
+    for (let j = -half; j <= half; j += 0.7) {
+      const side = j / (half + 0.01);
+      const vein = Math.abs(j) < 0.6 ? -0.25 : ((k + Math.abs(j)) % 5 < 1 ? 0.12 : 0);
+      art.dot(cx + nx * j, cy + ny * j, tone(ramp, 0.34 + side * down * 0.3 + u * 0.12 + vein));
+    }
+    cx += Math.cos(a) * 0.7;
+    cy += Math.sin(a) * 0.7;
+    a += (droop * down * 0.7) / length;
+  }
+}
+
+/** Palma o helecho: un tallo curvo con hojitas a ambos lados. @param {Painting} art @param {number} x @param {number} y @param {number} angle @param {number} length @param {Color[]} ramp @param {{ droop?: number, reach?: number, gap?: number }} [shape] */
+export function frond(art, x, y, angle, length, ramp, { droop = 1.4, reach = 0.32, gap = 3.4 } = {}) {
+  let [cx, cy, a] = [x, y, angle];
+  const down = Math.cos(angle) >= 0 ? 1 : -1;
+  for (let k = 0; k < length; k++) {
+    const u = k / length;
+    art.dot(cx, cy, ramp[ramp.length - 2]);
+    if (k % gap < 1 && u > 0.08) {
+      const size = length * reach * Math.sin(Math.PI * Math.min(1, u * 0.86 + 0.12)) ** 0.8;
+      for (const side of [-1, 1]) {
+        const b = a + side * (1.05 - u * 0.4);
+        for (let j = 0; j < size; j++) {
+          const v = j / size;
+          const color = tone(ramp, 0.22 + (side === down ? 0.34 : 0) + v * 0.24 + u * 0.1);
+          const [lx, ly] = [cx + Math.cos(b) * j, cy + Math.sin(b) * j + v * v * size * 0.3];
+          art.dot(lx, ly, color);
+          if (gap > 2.2 && v < 0.7) art.dot(lx, ly + 1, color);
+        }
+      }
+    }
+    cx += Math.cos(a);
+    cy += Math.sin(a);
+    a += (droop * down) / length;
+  }
+}
+
+/** Figura suelta con fondo transparente. @param {number} width @param {number} height @param {(art: Painting) => void} paint */
+export function figure(width, height, paint) {
+  const art = new Painting(width, height, { clear: true });
+  paint(art);
+  return art.toCanvas();
+}
+
+/** Dibuja una figura apoyada en (x, y), mirando a la derecha o reflejada. @param {CanvasRenderingContext2D} ctx @param {HTMLCanvasElement} sprite @param {number} x centro @param {number} y pies @param {boolean} [flip] */
+export function place(ctx, sprite, x, y, flip = false) {
+  const left = Math.round(x - sprite.width / 2);
+  const top = Math.round(y - sprite.height);
+  if (!flip) {
+    ctx.drawImage(sprite, left, top);
+    return;
+  }
+  ctx.save();
+  ctx.scale(-1, 1);
+  ctx.drawImage(sprite, -left - sprite.width, top);
+  ctx.restore();
 }

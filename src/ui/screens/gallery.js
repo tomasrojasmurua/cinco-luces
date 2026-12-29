@@ -1,4 +1,4 @@
-import { LANDSCAPES, landscapeById } from '../../art/landscapes/index.js';
+import { COLLECTIONS, LANDSCAPES } from '../../art/landscapes/index.js';
 import { play, vibrate } from '../../audio/audio.js';
 import { profile, updateProfile } from '../../session/profile.js';
 import { buy, currentLandscape, owns } from '../../session/rewards.js';
@@ -13,9 +13,15 @@ export function galleryScreen(app) {
   let index = LANDSCAPES.indexOf(currentLandscape());
   const purse = h('span', { class: 'purse' });
   const card = h('div', { class: 'panel gallery-card' });
-  const dots = h('div', { class: 'dots', 'aria-hidden': 'true' }, LANDSCAPES.map(() => h('i', null)));
+  const dots = h('div', { class: 'dots', 'aria-hidden': 'true' });
+  const tabs = h('div', { class: 'segments', role: 'group', 'aria-label': 'Colecciones' }, COLLECTIONS.map(([id, label]) =>
+    h('button', { type: 'button', class: 'segment', 'data-collection': id, onclick: () => open(LANDSCAPES.findIndex(({ collection }) => collection === id)) }, label)));
+
+  /** @type {ReturnType<typeof setTimeout>|undefined} */
+  let painting;
 
   const leave = () => {
+    clearTimeout(painting);
     const chosen = currentLandscape();
     app.scene.show(chosen);
     dress(chosen);
@@ -48,23 +54,27 @@ export function galleryScreen(app) {
   };
 
   function render() {
-    const { name, motto } = LANDSCAPES[index];
+    const { name, motto, collection } = LANDSCAPES[index];
     purse.replaceChildren(coins(profile.coins));
     card.replaceChildren(h('h2', null, name), h('p', { class: 'hint' }, motto), action());
-    [...dots.children].forEach((dot, i) => {
-      dot.classList.toggle('on', i === index);
-      dot.classList.toggle('owned', owns(LANDSCAPES[i].id));
-    });
+    const siblings = LANDSCAPES.filter((landscape) => landscape.collection === collection);
+    dots.replaceChildren(...siblings.map(({ id }) => h('i', { class: `${owns(id) ? 'owned' : ''} ${id === LANDSCAPES[index].id ? 'on' : ''}` })));
+    for (const tab of tabs.children) tab.setAttribute('aria-pressed', String(/** @type {HTMLElement} */ (tab).dataset.collection === collection));
   }
 
-  const move = (/** @type {number} */ step) => {
-    index = (index + step + LANDSCAPES.length) % LANDSCAPES.length;
+  const open = (/** @type {number} */ next) => {
+    if (next === index) return;
+    index = next;
     play('select');
-    const landscape = landscapeById(LANDSCAPES[index].id);
-    app.scene.show(landscape);
-    dress(landscape);
     render();
+    // Pintar toma un momento: primero responde el botón, y si pasas rápido solo se pinta el último.
+    clearTimeout(painting);
+    painting = setTimeout(() => {
+      app.scene.show(LANDSCAPES[index]);
+      dress(LANDSCAPES[index]);
+    }, 60);
   };
+  const move = (/** @type {number} */ step) => open((index + step + LANDSCAPES.length) % LANDSCAPES.length);
 
   let startX = 0;
   const screen = h('section', {
@@ -76,6 +86,7 @@ export function galleryScreen(app) {
     },
   },
   h('header', { class: 'header' }, iconButton('back', 'Volver', leave), h('h1', null, 'Paisajes'), purse),
+  tabs,
   h('div', { class: 'gallery-view' }, iconButton('back', 'Anterior', () => move(-1)), h('span', { class: 'mirrored' }, iconButton('back', 'Siguiente', () => move(1)))),
   dots, card);
   render();

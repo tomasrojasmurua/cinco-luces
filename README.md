@@ -27,7 +27,7 @@ No hay que compilar ni instalar nada.
 
 ## Paisajes y monedas
 
-Hay seis paisajes animados. Dos vienen abiertos y cuatro se compran con monedas. Cada uno cambia los materiales de la mesa, la música y los sonidos de fondo, y cada persona ve el suyo.
+Hay quince paisajes animados, en cuatro colecciones: natural, mar, pintura y lugares. Dos vienen abiertos y el resto se compra con monedas. Cada uno cambia los materiales de la mesa, la música y los sonidos de fondo, y cada persona ve el suyo.
 
 - Solo dan monedas las victorias: 10 de base, 5 por rival, 10 más por cada rival humano y hasta 15 por la dificultad de la IA.
 - Las monedas y los paisajes se guardan en el teléfono.

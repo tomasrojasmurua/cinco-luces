@@ -172,6 +172,16 @@ export class Ambient {
         for (let i = 0; i < 2 + pick(4); i++) this.#tone(this.#echo, base + pick(500), start + i * 0.13, 0.09, 0.022, base + pick(1100));
       }
     }
+    if (this.#tune.ambience.includes('deep')) {
+      for (let i = 0; i < 5; i++) { // burbujas y, a veces, una ballena a lo lejos
+        const base = 260 + Math.random() * 420;
+        this.#tone(this.#echo, base, at + Math.random() * length, 0.09, 0.03, base * 1.9);
+      }
+      if (this.#bar % 3 === 1) this.#tone(this.#echo, 170 + pick(60), at + Math.random() * 2, 2.6, 0.05, 95 + pick(150));
+    }
+    if (this.#tune.ambience.includes('rain')) {
+      for (let i = 0; i < 9; i++) this.#tone(this.#nature, 900 + pick(1500), at + Math.random() * length, 0.03, 0.02);
+    }
     if (this.#tune.ambience.includes('night')) {
       for (let chirp = 0; chirp < 3; chirp++) {
         const start = at + ((chirp + Math.random() * 0.5) * length) / 3;
@@ -189,6 +199,8 @@ export class Ambient {
     this.#nature.gain.setTargetAtTime(1, ctx.currentTime, 1.5);
     for (const kind of this.#tune.ambience) {
       if (kind === 'water') this.#bed('lowpass', 520, 0.17, 0.09, 0.1);
+      if (kind === 'rain') this.#bed('highpass', 1300, 0.65, 0.07, 0.15);
+      if (kind === 'deep') this.#bed('lowpass', 210, 0.5, 0.06, 0.35);
       if (kind === 'wind') this.#bed('bandpass', 340, 0.24, 0.05, 0.2);
     }
   }
