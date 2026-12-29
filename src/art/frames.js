@@ -41,7 +41,7 @@ function drawFrame({ edge, light, fill, shade, rivet, lift = 1 }) {
 }
 
 /** @param {import('./landscapes/index.js').Theme} theme */
-export function installFrames({ panel, button, slat, veil }) {
+export function installFrames({ panel, button }) {
   const root = document.documentElement.style;
   const themed = {
     panel: { ...panel, rivet: '#ffe28a' },
@@ -51,8 +51,7 @@ export function installFrames({ panel, button, slat, veil }) {
   root.setProperty('--panel', panel.fill);
   root.setProperty('--panel-dark', panel.shade);
   root.setProperty('--panel-light', panel.light);
-  root.setProperty('--slat-light', slat[0]);
-  veil.forEach((color, i) => root.setProperty(`--veil-${i}`, color));
+  root.setProperty('--glass', `${panel.shade}6b`);
   for (const [name, style] of Object.entries({ ...STYLES, ...themed })) root.setProperty(`--frame-${name}`, `url(${drawFrame(style).toURL(SCALE)})`);
   root.setProperty('--frame-slice', String(FRAME_SLICE * SCALE));
 }

@@ -1,5 +1,6 @@
 /* El tablero cabe sin desplazarse en un teléfono común; en pantallas bajas se comprime. */
-[data-screen="game"]::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(var(--veil-0), var(--veil-1) 45%, var(--veil-2)); }
+/* Sombra arriba y abajo para que los iconos se lean; el centro queda limpio. */
+[data-screen="game"]::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(rgb(8 8 24 / .4), transparent 18%, transparent 82%, rgb(8 8 24 / .35)); }
 .game {
   --own: 2px; /* tamaño del píxel en los faroles de la mesa y los tuyos */
   height: 100vh; height: 100dvh; min-height: 548px; display: flex; flex-direction: column; justify-content: space-between; gap: 5px;
@@ -7,7 +8,7 @@
 }
 .topbar-end { display: flex; }
 /* En tu turno la luz de los faroles llega a los bordes. */
-.game::after { content: ""; position: fixed; inset: 0; z-index: 9; pointer-events: none; opacity: 0; box-shadow: inset 0 0 0 3px var(--gold), inset 0 0 26px 4px rgb(255 192 68 / .55); transition: opacity .3s steps(4); }
+.game::after { content: ""; position: fixed; inset: 0; z-index: 9; pointer-events: none; opacity: 0; box-shadow: inset 0 0 0 3px var(--gold), inset 0 0 12px 2px rgb(255 192 68 / .4); transition: opacity .3s steps(4); }
 .game.my-turn::after { opacity: 1; animation: breathe 1.6s steps(6) infinite alternate; }
 @keyframes breathe { from { opacity: .35; } to { opacity: .9; } }
 .ribbon { position: absolute; left: 0; right: 0; top: calc(50px + var(--safe-top)); z-index: 12; pointer-events: none; display: grid; place-items: center; padding: 5px 0 9px; font-size: 30px; line-height: 32px; color: var(--ink); background: linear-gradient(#ffe89a 4px, #ffc044 4px calc(100% - 6px), #d9782c calc(100% - 6px)); box-shadow: 0 0 0 4px var(--ink); animation: ribbon .95s both; }
@@ -35,14 +36,14 @@
 .rivals { position: relative; z-index: 3; display: grid; gap: 4px; }
 .rival {
   position: relative; display: grid; grid-template-columns: 66px minmax(0, 1fr); align-items: center; gap: 0; padding: 3px 4px 3px 2px;
-  background: var(--tex-slat) 0 0 / 160px 72px; image-rendering: pixelated; box-shadow: 0 0 0 2px var(--ink), inset 0 2px 0 var(--slat-light), inset 0 -2px 0 #0a1f29; isolation: isolate;
+  background: var(--glass); box-shadow: 0 0 0 1px rgb(10 8 24 / .55), inset 0 0 0 1px rgb(255 255 255 / .2); isolation: isolate;
 }
 .rival.active { box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--gold), 0 0 16px 4px rgb(255 192 68 / .55); }
 .rival.active .rival-head .avatar { animation: hop .5s steps(3) infinite alternate; }
 .rival-head { position: relative; display: grid; justify-items: center; }
 .rival-head .avatar { width: 26px; height: 26px; }
 .rival-head .icon { position: absolute; top: 0; right: 4px; width: 13px; height: 13px; }
-.rival-name { max-width: 100%; overflow: hidden; white-space: nowrap; font-size: 15px; line-height: 16px; letter-spacing: -.7px; }
+.rival-name { max-width: 100%; overflow: hidden; white-space: nowrap; font-size: 15px; line-height: 16px; letter-spacing: -.7px; text-shadow: 1px 1px 0 var(--ink), -1px 0 0 var(--ink), 0 -1px 0 var(--ink); }
 .rival-tiles { display: flex; justify-content: center; }
 .rival.out { filter: grayscale(.9) brightness(.55); }
 .rival.offline .avatar { filter: grayscale(1); }
@@ -77,7 +78,7 @@
 .table { display: grid; gap: 5px; isolation: isolate; }
 .supply, .pool { display: flex; justify-content: center; }
 .supply { gap: 6px; min-height: 48px; align-items: center; }
-.stack-button { position: relative; display: flex; align-items: center; gap: 3px; padding: 2px 4px; flex: 0 1 66px; justify-content: center; height: 46px; padding-bottom: 7px; background: var(--tex-slat) 0 0 / 160px 72px; image-rendering: pixelated; box-shadow: 0 0 0 2px var(--ink), inset 0 2px 0 var(--slat-light); }
+.stack-button { position: relative; display: flex; align-items: center; gap: 3px; padding: 2px 4px; flex: 0 1 66px; justify-content: center; height: 46px; padding-bottom: 7px; background: var(--glass); box-shadow: 0 0 0 2px var(--ink), inset 0 2px 0 rgb(255 255 255 / .18); }
 .pips { position: absolute; left: 4px; right: 4px; bottom: 3px; display: flex; gap: 1px; justify-content: center; }
 .pips i { flex: 0 1 6px; height: 4px; background: #0a1f29; }
 .pips .on { background: var(--tone); box-shadow: inset 0 1px 0 rgb(255 255 255 / .5); }
@@ -161,10 +162,10 @@
 @keyframes hop { to { transform: translateY(-4px); } }
 @keyframes flash { 50% { filter: brightness(1.9); } }
 
-/* Libreta: papel de verdad, tachado a mano. */
-.notes { --row: 30px; flex: 1 0 auto; max-height: 252px; margin: 0 -8px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)) 16px; grid-auto-rows: minmax(var(--row), 1fr); gap: 2px; padding: 5px 2px 5px 4px; background: var(--tex-paper) 0 0 / 144px 144px; image-rendering: pixelated; box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px #c9a66b, 0 5px 0 rgb(27 15 28 / .5); touch-action: none; }
-.notes-count { align-self: center; justify-self: end; font-weight: 400; font-size: 15px; line-height: 16px; color: #8d6f5a; }
-.notes-count.few { color: #c4322f; }
+/* Libreta de vidrio: cada número tachado abre una ventanita al paisaje. */
+.notes { --row: 30px; flex: 1 0 auto; max-height: 252px; margin: 0 -8px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)) 16px; grid-auto-rows: minmax(var(--row), 1fr); gap: 2px; padding: 5px 2px 5px 4px; background: rgb(12 10 28 / .38); box-shadow: 0 0 0 2px var(--ink); touch-action: none; }
+.notes-count { align-self: center; justify-self: end; font-weight: 400; font-size: 15px; line-height: 16px; color: var(--cream); text-shadow: 1px 1px 0 var(--ink), -1px 0 0 var(--ink), 0 -1px 0 var(--ink); }
+.notes-count.few { color: var(--gold); }
 .note { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; background: var(--tone); color: var(--ink); box-shadow: inset 0 -2px 0 rgb(27 15 28 / .35), inset 0 2px 0 rgb(255 255 255 / .45), 0 0 0 1px rgb(27 15 28 / .55); }
 .note b { font-weight: 400; line-height: 16px; height: 17px; margin-right: -2px; }
 .note i { width: 3px; height: 3px; background: currentColor; }
@@ -179,11 +180,16 @@
   .note [data-sparks="2"] { box-shadow: -4px 0 0 currentColor, 4px 0 0 currentColor; }
   .note [data-sparks="3"] { box-shadow: -7px 0 0 currentColor, 7px 0 0 currentColor; }
 }
-.note.crossed { background: none; color: #967a55; box-shadow: none; }
-.note.crossed::after { content: ""; position: absolute; inset: 0 -1px; background: var(--tex-mark0) 0 0 / 100% 100%; animation: ink .16s steps(4); }
-.note.crossed:nth-child(3n)::after { background-image: var(--tex-mark1); }
-.note.crossed:nth-child(3n + 1)::after { background-image: var(--tex-mark2); }
-@keyframes ink { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+.note.crossed { background: none; color: rgb(255 255 255 / .62); box-shadow: none; text-shadow: 1px 1px 0 rgb(12 10 28 / .8); }
+.note.crossed i { visibility: hidden; }
+.note.crossed::after { content: ""; position: absolute; inset: 0; background: var(--tone); transform: scaleY(0); transform-origin: 50% 0; animation: open-pane .22s steps(6); }
+@keyframes open-pane { from { transform: none; } }
+
+/* Plegada: la mesa baja y el paisaje ocupa el centro. */
+.open-notes, .folded .notes, .folded .fold-notes, .folded .erase-notes, .marking .fold-notes { display: none; }
+.folded .open-notes { display: inline-flex; flex: 0 0 142px; padding-inline: 0; font-size: 20px; }
+.folded .dock .button.coral { font-size: 20px; }
+.folded .deck { flex: 0 0 auto; margin-top: auto; }
 
 .dock { position: sticky; bottom: calc(6px + var(--safe-bottom)); z-index: 4; display: flex; align-items: center; gap: 6px; }
 
@@ -274,7 +280,7 @@
 .log-tale .same { color: #8df0a8; }
 .log-tale .different { color: var(--coral); }
 
-/* Al terminar, el tablero se retira y queda el puerto celebrando, o bajo la lluvia. */
+/* Al terminar, el tablero se retira y queda el paisaje celebrando, o bajo la lluvia. */
 .game { transition: opacity .5s steps(6); }
 .game.ended { opacity: 0; }
 .results.dialog { background: none; place-items: end center; }
@@ -289,17 +295,15 @@
 .final-racks .out .rival-tiles { filter: grayscale(.8) brightness(.6); }
 
 
-.my-rack { padding: 6px 0 0; margin-top: calc(-28 * var(--own) - 4px); isolation: isolate; }
+.my-rack { padding: 6px 0 0; isolation: isolate; }
 /* Un farol ya deducido empieza a brillar por dentro. */
 .lantern.aglow::before { content: ""; position: absolute; inset: -26%; z-index: -1; background: radial-gradient(closest-side, var(--glow), transparent); animation: flicker 1.4s steps(5) infinite alternate; }
 .lantern.aglow > img { filter: brightness(1.35) saturate(1.15); }
 .pencil { rotate: -3deg; box-shadow: 0 0 0 2px var(--ink); }
 
-/* Muelle: todo lo que es tuyo descansa sobre estas tablas. */
+/* Lo tuyo: faroles, libreta y botones. */
 .deck {
   position: relative; flex: 1 0 auto; display: flex; flex-direction: column; justify-content: space-between; gap: 5px; margin: 0 -8px; padding: 0 8px calc(6px + var(--safe-bottom));
-  background: linear-gradient(rgb(20 10 20 / .1), rgb(20 10 20 / .5)), var(--tex-deck) 0 0 / 288px 156px;
-  background-origin: border-box; border-top: calc(28 * var(--own) + 4px) solid transparent; background-clip: padding-box; image-rendering: pixelated;
 }
 
 /* Pantallas bajas: se recorta aire, nunca controles. */
@@ -351,6 +355,9 @@
 }
 
 /* El texto debe leerse sobre cualquier paisaje. */
-.prompt:not(:empty) { background: linear-gradient(90deg, transparent, rgb(12 10 28 / .62) 14% 86%, transparent); }
+.prompt:not(:empty) { background: linear-gradient(90deg, transparent, rgb(12 10 28 / .52) 14% 86%, transparent); }
 @media (max-height: 680px) and (min-height: 641px) { .notes { --row: 26px; } }
 @media (max-width: 340px) { .topbar .icon-button { width: 34px; } .topbar .turn { min-width: 0; } }
+
+/* Signos sueltos sobre el paisaje: con contorno para que se lean. */
+.comparison > b, .token > .same, .token > .different { text-shadow: 1px 1px 0 var(--ink), -1px 0 0 var(--ink), 0 -1px 0 var(--ink), 1px 0 0 var(--ink); }

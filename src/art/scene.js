@@ -30,7 +30,7 @@ export class Scene {
   #flash = { color: '', power: 0 };
   /** Lluvia de 0 a 1. */ #rain = 0;
   #raining = false;
-  #foreground = true;
+  /** Durante la partida el paisaje se mueve con más calma. */ #calm = false;
   #lastFrame = 0;
   #lastTick = 0;
   #step = 1;
@@ -76,9 +76,9 @@ export class Scene {
     for (let i = 0; i < count; i++) setTimeout(() => this.release(i % LANTERNS.length), i * 130);
   }
 
-  /** En el teléfono, la mesa tapa el primer plano durante la partida: no vale la pena dibujarlo. @param {boolean} visible */
-  showWater(visible) {
-    this.#foreground = visible || innerWidth > 480;
+  /** @param {boolean} calm */
+  setCalm(calm) {
+    this.#calm = calm;
   }
 
   /** @param {'calm'|'rain'} weather */
@@ -134,7 +134,7 @@ export class Scene {
     requestAnimationFrame((t) => this.#loop(t));
     this.#pace += (Math.min(100, time - this.#lastTick) - this.#pace) * 0.05;
     this.#lastTick = time;
-    const rhythm = this.#pace > TIRED_MS || this.#touching ? FRAME_MS.tired : this.#foreground || this.#sparks.length ? FRAME_MS.full : FRAME_MS.calm;
+    const rhythm = this.#pace > TIRED_MS || this.#touching ? FRAME_MS.tired : this.#calm && !this.#sparks.length ? FRAME_MS.calm : FRAME_MS.full;
     if (document.hidden || time - this.#lastFrame < rhythm - 4) return;
     if (this.#reducedMotion && this.#lastFrame && !this.#sparks.length) return;
     this.#step = Math.min(3, (time - this.#lastFrame) / STEP_MS);
@@ -147,7 +147,7 @@ export class Scene {
     const ctx = this.#ctx;
     const { width, height } = this.#canvas;
     ctx.imageSmoothingEnabled = false;
-    this.#landscape.draw(ctx, t, this.#foreground);
+    this.#landscape.draw(ctx, t);
     this.#drawReleased(t);
     this.#drawSparks();
     this.#drawFlash(width, height);

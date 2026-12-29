@@ -90,14 +90,13 @@ export function createLagoon(width, height) {
 
   return {
     shore,
-    /** @param {CanvasRenderingContext2D} ctx @param {number} t @param {boolean} showWater */
-    draw(ctx, t, showWater) {
+    /** @param {CanvasRenderingContext2D} ctx @param {number} t */
+    draw(ctx, t) {
       ctx.drawImage(still, 0, 0);
       drift(ctx, banks[0], shore * 0.6, t * 2.2, 0.8);
       drift(ctx, banks[1], shore * 0.78, -t * 3.1, 0.85);
       cranes(ctx, t, width, shore);
       drift(ctx, banks[2], shore - 15 * s, t * 4, 0.9);
-      if (!showWater) return;
       water.draw(ctx, t);
       ctx.fillStyle = '#ffe9c4'; // estela del sol
       for (let row = 2; row < height - shore; row += 2) {

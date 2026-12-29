@@ -91,24 +91,22 @@ export function createBlossom(width, height) {
 
   return {
     shore,
-    /** @param {CanvasRenderingContext2D} ctx @param {number} t @param {boolean} showWater */
-    draw(ctx, t, showWater) {
+    /** @param {CanvasRenderingContext2D} ctx @param {number} t */
+    draw(ctx, t) {
       ctx.drawImage(still, 0, 0);
       drift(ctx, banks[0], shore * 0.72, t * 2.4, 0.75);
       drift(ctx, banks[1], shore - 22 * s, -t * 3.3, 0.8);
-      if (showWater) {
-        water.draw(ctx, t);
-        for (const { x, y, speed } of floating) {
-          const near = (y - shore) / (height - shore);
-          ctx.fillStyle = near > 0.4 ? '#ffc9d6' : '#e79bbb';
-          ctx.fillRect(Math.round((x + t * speed * (0.5 + near)) % width), Math.round(y), 1 + Math.round(near * 2), 1);
-        }
-        for (let i = 0; i < 3; i++) koi(ctx, t, i, width, height, shore);
-        for (let i = 0; i < 4; i++) {
-          const phase = t / 5 + i * 0.26;
-          const seed = Math.floor(phase) + i * 7;
-          ripple(ctx, ((seed * 61) % 100) / 100 * width, shore + (0.15 + ((seed * 37) % 75) / 100) * (height - shore), (phase % 1) * 2, '#ffe3e8');
-        }
+      water.draw(ctx, t);
+      for (const { x, y, speed } of floating) {
+        const near = (y - shore) / (height - shore);
+        ctx.fillStyle = near > 0.4 ? '#ffc9d6' : '#e79bbb';
+        ctx.fillRect(Math.round((x + t * speed * (0.5 + near)) % width), Math.round(y), 1 + Math.round(near * 2), 1);
+      }
+      for (let i = 0; i < 3; i++) koi(ctx, t, i, width, height, shore);
+      for (let i = 0; i < 4; i++) {
+        const phase = t / 5 + i * 0.26;
+        const seed = Math.floor(phase) + i * 7;
+        ripple(ctx, ((seed * 61) % 100) / 100 * width, shore + (0.15 + ((seed * 37) % 75) / 100) * (height - shore), (phase % 1) * 2, '#ffe3e8');
       }
       for (const p of petals) {
         const y = (p.y + t * p.fall) % (height + 8) - 4;

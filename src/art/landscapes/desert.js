@@ -140,8 +140,8 @@ export function createDesert(width, height) {
 
   return {
     shore,
-    /** @param {CanvasRenderingContext2D} ctx @param {number} t @param {boolean} showGround */
-    draw(ctx, t, showGround) {
+    /** @param {CanvasRenderingContext2D} ctx @param {number} t */
+    draw(ctx, t) {
       ctx.drawImage(still, 0, 0);
       for (let i = 0; i < width / 7; i++) {
         const twinkle = Math.sin(t * 1.9 + i * 2.1);
@@ -160,7 +160,6 @@ export function createDesert(width, height) {
       ctx.drawImage(Math.sin(t * 0.23 + 2) > 0.3 ? herd.grazing : herd.watching, -Math.round(width * 0.68), Math.round(shore + 14 * s - 44));
       ctx.restore();
       drift(ctx, banks[1], shore - 9 * s, -t * 3, 0.55);
-      if (!showGround) return;
       for (const { x, y, a, speed } of pollen) {
         const glow = Math.sin(t * 1.3 + a * 3);
         if (glow < -0.2) continue;

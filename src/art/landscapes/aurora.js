@@ -102,8 +102,8 @@ export function createAurora(width, height) {
 
   return {
     shore,
-    /** @param {CanvasRenderingContext2D} ctx @param {number} t @param {boolean} showWater */
-    draw(ctx, t, showWater) {
+    /** @param {CanvasRenderingContext2D} ctx @param {number} t */
+    draw(ctx, t) {
       ctx.drawImage(sky, 0, 0);
       ctx.fillStyle = '#ffffff';
       for (let i = 0; i < width / 9; i++) if (Math.sin(t * 1.7 + i * 2.3) > 0.7) ctx.fillRect((i * 83) % width, (i * 47) % Math.round(shore * 0.55), 1, 1);
@@ -130,15 +130,13 @@ export function createAurora(width, height) {
       ctx.globalAlpha = 1;
       drift(ctx, banks[0], shore * 0.72, t * 2, 0.7);
       drift(ctx, banks[1], shore - 13 * s, -t * 2.8, 0.75);
-      if (showWater) {
-        water.draw(ctx, t);
-        ctx.fillStyle = '#cfeaf5';
-        for (const { x, y, length, tilt } of cracks) {
-          ctx.globalAlpha = 0.22;
-          for (let k = 0; k < length; k++) ctx.fillRect(Math.round(x + k), Math.round(y + k * tilt + noise(k / 5, y, 2) * 4), 1, 1);
-        }
-        ctx.globalAlpha = 1;
+      water.draw(ctx, t);
+      ctx.fillStyle = '#cfeaf5';
+      for (const { x, y, length, tilt } of cracks) {
+        ctx.globalAlpha = 0.22;
+        for (let k = 0; k < length; k++) ctx.fillRect(Math.round(x + k), Math.round(y + k * tilt + noise(k / 5, y, 2) * 4), 1, 1);
       }
+      ctx.globalAlpha = 1;
       ctx.fillStyle = '#ffffff';
       for (const { x, y, fall, sway, big } of flakes) {
         ctx.globalAlpha = big ? 0.95 : 0.6;

@@ -12,7 +12,7 @@ import { COLOR_COUNT, colorOf, TILE_COUNT } from '../../core/tiles.js';
 import { profile, updateProfile } from '../../session/profile.js';
 import { collect, prizeFor } from '../../session/rewards.js';
 import { openCallSheet, presentCall } from '../call.js';
-import { h, wait } from '../dom.js';
+import { h, reducedMotion, wait } from '../dom.js';
 import { compareTile, revealTile, setTempo, sortTile } from '../choreography.js';
 import { openLog } from '../log.js';
 import { capture } from '../motion.js';
@@ -59,6 +59,7 @@ export class GameScreen {
   #lastEmote = -EMOTE_PAUSE_MS;
   #presenting = false;
   /** Monedas ganadas en esta partida. */ #prize = 0;
+  /** Prefiere jugar con la libreta plegada. */ #wantsFolded = false;
   #disposed = false;
 
   #turn = h('button', { class: 'turn', type: 'button', 'aria-live': 'polite', onclick: () => openLog(this.#shown) });
@@ -84,6 +85,13 @@ export class GameScreen {
     const resultButton = button('Ver resultado', () => this.#setReviewing(false, true), { tone: 'gold', wide: true, icon: 'crown' });
     resultButton.classList.add('result-button');
 
+    const openButton = button('Libreta', () => this.#fold(false), { icon: 'pencil' });
+    openButton.classList.add('open-notes');
+    const foldButton = iconButton('mountain', 'Plegar la libreta y ver el paisaje', () => this.#fold(true));
+    foldButton.classList.add('fold-notes');
+    const eraseButton = iconButton('eraser', 'Borrar mis marcas', () => this.#confirmErase());
+    eraseButton.classList.add('erase-notes');
+
     this.element = h('section', { class: 'game' },
       h('header', { class: 'topbar' },
         iconButton('pause', 'Pausa', () => session.setPaused(true)),
@@ -94,8 +102,8 @@ export class GameScreen {
       this.#link, this.#rivals,
       h('div', { class: 'table' }, this.#supply, this.#prompt, this.#pool),
       h('div', { class: 'deck' }, this.#rack, this.#notes.element,
-        h('footer', { class: 'dock' }, this.#passButton, this.#callButton, resultButton,
-          iconButton('eraser', 'Borrar mis marcas', () => this.#confirmErase()))));
+        h('footer', { class: 'dock' }, openButton, this.#passButton, this.#callButton, resultButton,
+          foldButton, eraseButton)));
 
     session.on('game', (update) => {
       this.#queue.push(update);
@@ -113,7 +121,7 @@ export class GameScreen {
     });
     document.addEventListener('visibilitychange', this.#pauseWhenHidden);
     for (const name of ACTIVITY) document.addEventListener(name, this.#noteTouch, { passive: true });
-    this.#app.scene.showWater(false);
+    this.#app.scene.setCalm(true);
     this.#render();
     this.#syncPause();
     if (this.#shown.view.phase === 'over') this.#showResults();
@@ -123,7 +131,7 @@ export class GameScreen {
     this.#disposed = true;
     clearTimeout(this.#nudge);
     this.#app.scene.setWeather('calm');
-    this.#app.scene.showWater(true);
+    this.#app.scene.setCalm(false);
     document.removeEventListener('visibilitychange', this.#pauseWhenHidden);
     for (const name of ACTIVITY) document.removeEventListener(name, this.#noteTouch);
     this.#pauseDialog?.close();
@@ -290,6 +298,28 @@ export class GameScreen {
     const marking = this.#myTurn && this.#view.phase === 'mark';
     this.element.classList.toggle('marking', marking);
     this.#passButton.disabled = !marking || this.#session.busy;
+    this.#arrangeNotes();
+  }
+
+  /** @param {boolean} folded */
+  #fold(folded) {
+    play('whoosh');
+    this.#wantsFolded = folded;
+    this.#arrangeNotes();
+  }
+
+  /** La libreta plegada deja ver el paisaje; se abre sola cuando toca tachar y al terminar. */
+  #arrangeNotes() {
+    const { phase } = this.#view;
+    const folded = this.#wantsFolded && phase !== 'over' && !(this.#myTurn && phase === 'mark');
+    if (folded === this.element.classList.contains('folded')) return;
+    const before = this.#rack.getBoundingClientRect().top;
+    this.element.classList.toggle('folded', folded);
+    if (reducedMotion() || !this.element.isConnected) return;
+    const shift = before - this.#rack.getBoundingClientRect().top;
+    const timing = { duration: 300, easing: 'cubic-bezier(.2, .8, .3, 1)' };
+    this.#rack.animate([{ transform: `translateY(${shift}px)` }, { transform: 'none' }], timing);
+    if (!folded) this.#notes.element.animate([{ transform: `translateY(${shift}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], timing);
   }
 
   #renderTurn() {
@@ -537,7 +567,7 @@ export class GameScreen {
     const won = winner === view.me;
     this.#callSheet?.close();
     this.element.classList.add('ended');
-    this.#app.scene.showWater(true);
+    this.#app.scene.setCalm(false);
     this.#settle(won);
 
     const role = this.#session.role;
@@ -564,7 +594,7 @@ export class GameScreen {
       onClose: () => {
         this.#results = null;
         this.element.classList.remove('ended');
-        this.#app.scene.showWater(false);
+        this.#app.scene.setCalm(true);
       },
     });
   }

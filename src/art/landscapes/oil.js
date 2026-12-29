@@ -112,8 +112,8 @@ export function createOil(width, height) {
 
   return {
     shore,
-    /** @param {CanvasRenderingContext2D} ctx @param {number} t @param {boolean} showGarden */
-    draw(ctx, t, showGarden) {
+    /** @param {CanvasRenderingContext2D} ctx @param {number} t */
+    draw(ctx, t) {
       const beat = t / 1.8;
       const at = Math.floor(beat) % VARIANTS;
       ctx.drawImage(canvases[at], 0, 0);
@@ -135,7 +135,6 @@ export function createOil(width, height) {
       ripple(ctx, lead, y, (t * 0.3) % 1, '#fff6e0');
       place(ctx, swan, lead, y, back);
       for (let i = 0; i < 3; i++) place(ctx, cygnet, lead + (back ? 1 : -1) * (27 + i * 13) * s, y + 1 + Math.sin(t * 1.2 + i) * 0.8, back);
-      if (!showGarden) return;
       for (const [i, w] of wings.entries()) butterfly(ctx, w.x + Math.sin(t * 0.4 + w.a) * 34, w.y + Math.sin(t * 1.1 + w.a) * 14, Math.abs(Math.sin(t * 6 + w.a)), i % 2 === 0);
     },
   };

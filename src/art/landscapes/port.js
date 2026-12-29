@@ -276,8 +276,8 @@ class Port {
     dot(x - 2, top - 12, '#8f3040', 4, 2);
   }
 
-  /** @param {CanvasRenderingContext2D} ctx @param {number} t segundos @param {boolean} showWater */
-  draw(ctx, t, showWater) {
+  /** @param {CanvasRenderingContext2D} ctx @param {number} t segundos */
+  draw(ctx, t) {
     this.#ctx = ctx;
     const { width, height } = this;
     ctx.drawImage(this.#still, 0, 0);
@@ -303,7 +303,7 @@ class Port {
       const y = ((f.y - t * f.speed * 30) % (this.#shore + 30) + this.#shore + 30) % (this.#shore + 30) - 20;
       ctx.drawImage(f.sprite, Math.round(f.x + Math.sin(t * 0.5 + f.sway) * 6), Math.round(y));
     }
-    if (showWater) this.#drawSea(t, width, height);
+    this.#drawSea(t, width, height);
   }
 
   /** @param {number} t @param {number} width @param {number} height */

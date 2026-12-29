@@ -21,6 +21,7 @@ No hay que compilar ni instalar nada.
   - **Comparar:** sabes si tiene las mismas chispas que uno tuyo.
 - Después tachas con calma y tocas **Pasar turno**. Nadie juega hasta entonces, y el resto ve que sigues tachando.
 - La libreta es manual: cada quien tacha los números que van saliendo.
+- Cada número tachado abre una ventanita al paisaje. La libreta se puede plegar para verlo completo, y se abre sola cuando te toca tachar.
 - La bitácora cuenta la partida jugada por jugada, solo con lo que ya vio toda la mesa.
 - Puedes **cantar** en cualquier momento, incluso fuera de turno, una sola vez. Si aciertas, ganas. Si fallas, quedas fuera.
 - Si solo queda una persona sin fallar, gana.

@@ -144,8 +144,8 @@ export function createPatagonia(width, height) {
 
   return {
     shore,
-    /** @param {CanvasRenderingContext2D} ctx @param {number} t @param {boolean} showWater */
-    draw(ctx, t, showWater) {
+    /** @param {CanvasRenderingContext2D} ctx @param {number} t */
+    draw(ctx, t) {
       ctx.drawImage(still, 0, 0);
       drift(ctx, banks[0], shore * 0.64, t * 2, 0.75);
       const a = t * 0.13;
@@ -154,7 +154,6 @@ export function createPatagonia(width, height) {
       place(ctx, birds.condor[1], width * (0.4 - Math.cos(a * 0.8 + 2) * 0.3), shore * (0.17 + Math.sin(a) * 0.04));
       drift(ctx, banks[1], shore - 14 * s, -t * 3, 0.75);
       place(ctx, birds.fox, width * 0.19, bank(width * 0.19) + 5);
-      if (!showWater) return;
       water.draw(ctx, t);
       for (const { x, y, phase, flip } of flock) {
         const pose = Math.sin(t * 0.35 + phase) > 0 ? birds.feeding : birds.upright;

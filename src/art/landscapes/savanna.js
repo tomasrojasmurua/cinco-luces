@@ -107,8 +107,8 @@ export function createSavanna(width, height) {
 
   return {
     shore,
-    /** @param {CanvasRenderingContext2D} ctx @param {number} t @param {boolean} showWater */
-    draw(ctx, t, showWater) {
+    /** @param {CanvasRenderingContext2D} ctx @param {number} t */
+    draw(ctx, t) {
       ctx.drawImage(still, 0, 0);
       drift(ctx, banks[0], shore * 0.85, t * 2.4, 0.7);
       for (let i = 0; i < 13; i++) { // bandada
@@ -124,7 +124,6 @@ export function createSavanna(width, height) {
       place(ctx, tall[Math.sin(t * 0.4 + 2) > 0.2 ? 1 : 0], width * 0.2, shore + 1, false);
       const lead = ((t * 5) % (width * 1.9)) - 60 * s;
       herd.forEach((frames, i) => place(ctx, frames[Math.floor(t * 4 + i * 3) % STEPS], lead - [0, 72, 124][i] * s + width * 0.45, shore + 2));
-      if (!showWater) return;
       water.draw(ctx, t);
       ctx.fillStyle = '#ffe9a4';
       for (let row = 1; row < height - shore; row += 2) {

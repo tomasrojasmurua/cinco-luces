@@ -139,8 +139,8 @@ export function createJungle(width, height) {
 
   return {
     shore,
-    /** @param {CanvasRenderingContext2D} ctx @param {number} t @param {boolean} showWater */
-    draw(ctx, t, showWater) {
+    /** @param {CanvasRenderingContext2D} ctx @param {number} t */
+    draw(ctx, t) {
       ctx.drawImage(still, 0, 0);
       for (const { u, at, speed, long } of streaks) {
         const v = (at + t * speed) % 1;
@@ -171,7 +171,6 @@ export function createJungle(width, height) {
         const y = m.y + Math.sin(t * 0.9 + m.b) * 13 + Math.sin(t * 3 + m.a) * 3;
         butterfly(ctx, x, y, Math.abs(Math.sin(t * 7 + m.b)), m.warm);
       }
-      if (!showWater) return;
       water.draw(ctx, t);
       for (let i = 0; i < 3; i++) ripple(ctx, fall.x, shore + 7 * s, ((t * 0.5 + i / 3) % 1), '#f4fff0');
       for (const { x, y, bloom } of pads) lily(ctx, x, y, 0.8 + ((y - shore) / (height - shore)) * 1.7, bloom);

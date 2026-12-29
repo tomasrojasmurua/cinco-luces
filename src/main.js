@@ -1,4 +1,5 @@
 import { Scene } from './art/scene.js';
+import { installTextures } from './art/textures.js';
 import { unlockAudio } from './audio/audio.js';
 import { currentLandscape } from './session/rewards.js';
 import { App } from './ui/app.js';
@@ -9,6 +10,7 @@ import { dress } from './ui/theme.js';
 const byId = (id) => /** @type {T} */ (document.getElementById(id));
 
 const landscape = currentLandscape();
+installTextures();
 dress(landscape);
 startBlinking();
 addEventListener('pointerdown', unlockAudio);

@@ -131,8 +131,8 @@ export function createPatio(width, height) {
 
   return {
     shore,
-    /** @param {CanvasRenderingContext2D} ctx @param {number} t @param {boolean} showWater */
-    draw(ctx, t, showWater) {
+    /** @param {CanvasRenderingContext2D} ctx @param {number} t */
+    draw(ctx, t) {
       ctx.drawImage(still, 0, 0);
       curtain(ctx, openings[0], shore * 0.87, 30 * s, t, 1);
       curtain(ctx, openings[0], shore * 0.87, 23 * s, t + 2, -1);
@@ -141,21 +141,19 @@ export function createPatio(width, height) {
         place(ctx, pets.dove[Math.floor(t * 7 + i) % 3], x, shore * (0.24 + i * 0.045) + Math.sin(t * 0.9 + i * 2) * 8);
       }
       place(ctx, pets.cat[Math.sin(t * 0.9) > 0.2 ? 1 : 0], cx - 34 * s, shore - 14 * s);
-      if (showWater) {
-        water.draw(ctx, t);
-        ctx.fillStyle = '#c8f4f0'; // red de luz en el fondo
-        for (let i = 0; i < width * 0.8; i++) {
-          const y = shore + ((i * 37) % (height - shore));
-          const near = (y - shore) / (height - shore);
-          const wave = Math.sin(i * 1.7 + t * 1.2) + Math.sin(y * 0.2 - t);
-          if (wave < 0.7) continue;
-          ctx.globalAlpha = 0.1 + near * 0.13;
-          ctx.fillRect(Math.round((i * 29 + Math.sin(t * 0.6 + y / 13) * 7) % width), y, 4 + Math.round(near * 9), 1);
-        }
-        ctx.globalAlpha = 1;
-        for (const { x, y, speed } of floating) { ctx.fillStyle = '#ff7abc'; ctx.fillRect(Math.round((x + t * speed) % width), Math.round(y), 3, 1); ctx.fillStyle = '#ffc0e4'; ctx.fillRect(Math.round((x + t * speed) % width), Math.round(y) - 1, 2, 1); }
-        for (let i = 0; i < 3; i++) ripple(ctx, width * (0.2 + i * 0.3), shore + (30 + i * 47) * s, (t * 0.16 + i * 0.33) % 1, '#fff4ec');
+      water.draw(ctx, t);
+      ctx.fillStyle = '#c8f4f0'; // red de luz en el fondo
+      for (let i = 0; i < width * 0.8; i++) {
+        const y = shore + ((i * 37) % (height - shore));
+        const near = (y - shore) / (height - shore);
+        const wave = Math.sin(i * 1.7 + t * 1.2) + Math.sin(y * 0.2 - t);
+        if (wave < 0.7) continue;
+        ctx.globalAlpha = 0.1 + near * 0.13;
+        ctx.fillRect(Math.round((i * 29 + Math.sin(t * 0.6 + y / 13) * 7) % width), y, 4 + Math.round(near * 9), 1);
       }
+      ctx.globalAlpha = 1;
+      for (const { x, y, speed } of floating) { ctx.fillStyle = '#ff7abc'; ctx.fillRect(Math.round((x + t * speed) % width), Math.round(y), 3, 1); ctx.fillStyle = '#ffc0e4'; ctx.fillRect(Math.round((x + t * speed) % width), Math.round(y) - 1, 2, 1); }
+      for (let i = 0; i < 3; i++) ripple(ctx, width * (0.2 + i * 0.3), shore + (30 + i * 47) * s, (t * 0.16 + i * 0.33) % 1, '#fff4ec');
       for (const { x, y, fall, sway } of petals) {
         ctx.fillStyle = sway > 5 ? '#ff8cc8' : '#ff5cb0';
         ctx.fillRect(Math.round(x + Math.sin(t * 0.9 + sway) * 13), Math.round((y + t * fall) % height), Math.sin(t * 3 + sway) > 0 ? 2 : 1, 1);

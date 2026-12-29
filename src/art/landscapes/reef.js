@@ -128,8 +128,8 @@ export function createReef(width, height) {
 
   return {
     shore,
-    /** @param {CanvasRenderingContext2D} ctx @param {number} t @param {boolean} showFloor */
-    draw(ctx, t, showFloor) {
+    /** @param {CanvasRenderingContext2D} ctx @param {number} t */
+    draw(ctx, t) {
       ctx.drawImage(still, 0, 0);
       sunbeams(ctx, t, width, height * 0.72, '#c8ffe8', 0.085);
       const pose = Math.floor(t * 2.4) % 4;
@@ -143,7 +143,6 @@ export function createReef(width, height) {
       for (let i = 0; i < 5; i++) place(ctx, life.blue[Math.floor(t * 5 + i) % 2], width * 1.1 - ((t * 13 + i * 24) % (width * 1.3)), height * (0.49 + (i % 3) * 0.025) + Math.sin(t + i) * 3, true);
       for (let i = 0; i < 2; i++) place(ctx, life.angel[Math.floor(t * 3 + i) % 2], width * (0.44 + i * 0.13) + Math.sin(t * 0.26 + i) * 50 * s, height * (0.44 + i * 0.05) + Math.sin(t * 0.7 + i * 2) * 5, Math.cos(t * 0.26 + i) < 0);
       bubbles(ctx, t, width, height, '#e8fffa');
-      if (!showFloor) return;
       sway(ctx, kelp, t);
       anemone(ctx, nest.x, nest.y, 15 * s, t);
       for (let i = 0; i < 3; i++) place(ctx, life.clown[Math.floor(t * 6 + i) % 2], nest.x + Math.sin(t * 0.7 + i * 2.2) * 21 * s, nest.y - 12 * s + Math.cos(t * 0.9 + i * 2) * 8, Math.cos(t * 0.7 + i * 2.2) < 0);

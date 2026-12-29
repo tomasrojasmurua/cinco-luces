@@ -135,19 +135,17 @@ export function createBamboo(width, height) {
 
   return {
     shore,
-    /** @param {CanvasRenderingContext2D} ctx @param {number} t @param {boolean} showWater */
-    draw(ctx, t, showWater) {
+    /** @param {CanvasRenderingContext2D} ctx @param {number} t */
+    draw(ctx, t) {
       ctx.drawImage(still, 0, 0);
       drift(ctx, banks[0], shore * 0.6, t * 2, 0.75);
       drift(ctx, banks[1], shore * 0.87, -t * 3, 0.8);
-      if (showWater) {
-        water.draw(ctx, t);
-        for (const { x, y, bloom } of pads) lily(ctx, x, y, 0.7 + ((y - shore) / (height - shore)) * 1.5, bloom);
-        for (let i = 0; i < 4; i++) {
-          const phase = t / 4.5 + i * 0.25;
-          const seed = Math.floor(phase) + i * 9;
-          ripple(ctx, ((seed * 47) % 100) / 100 * width, shore + (0.15 + ((seed * 29) % 75) / 100) * (height - shore), (phase % 1) * 1.8, '#eaffd0');
-        }
+      water.draw(ctx, t);
+      for (const { x, y, bloom } of pads) lily(ctx, x, y, 0.7 + ((y - shore) / (height - shore)) * 1.5, bloom);
+      for (let i = 0; i < 4; i++) {
+        const phase = t / 4.5 + i * 0.25;
+        const seed = Math.floor(phase) + i * 9;
+        ripple(ctx, ((seed * 47) % 100) / 100 * width, shore + (0.15 + ((seed * 29) % 75) / 100) * (height - shore), (phase % 1) * 1.8, '#eaffd0');
       }
       panda(ctx, Math.round(width * 0.56), Math.round(shore - 1), t);
       for (const { x, y, fall, sway } of leaves) {

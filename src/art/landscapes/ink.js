@@ -146,8 +146,8 @@ export function createInk(width, height) {
 
   return {
     shore,
-    /** @param {CanvasRenderingContext2D} ctx @param {number} t @param {boolean} showWater */
-    draw(ctx, t, showWater) {
+    /** @param {CanvasRenderingContext2D} ctx @param {number} t */
+    draw(ctx, t) {
       ctx.drawImage(still, 0, 0);
       drift(ctx, banks[0], shore * 0.58, t * 1.8, 0.8);
       drift(ctx, banks[1], shore * 0.8, -t * 2.6, 0.85);
@@ -165,7 +165,6 @@ export function createInk(width, height) {
         ctx.fillRect(Math.round(x + 3), Math.round(y), 6, 1);
       }
       ctx.globalAlpha = 1;
-      if (!showWater) return;
       for (const { x, y, at } of blots) blot(ctx, x, y, ((t + at) % 18) / 18, 34 * s);
       koi(ctx, width * 0.5, height * 0.76, width * 0.25, height * 0.055, t * 0.2, s, true);
       koi(ctx, width * 0.5, height * 0.76, width * 0.25, height * 0.055, t * 0.2 + Math.PI, s, false);
