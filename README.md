@@ -60,6 +60,7 @@ Requiere Node 20 o superior. No tiene dependencias.
 ```
 npm start            # http://localhost:8080
 npm test             # reglas, IA y red
+npm run test:browser # el juego completo en un navegador, ver tests/browser
 npm run typecheck    # requiere TypeScript instalado
 node tools/relay.mjs # servidor de salas local: abrir con ?relay=ws://localhost:9001
 ```
@@ -73,6 +74,7 @@ node tools/relay.mjs # servidor de salas local: abrir con ?relay=ws://localhost:
 | `src/ui` | Pantallas y componentes |
 | `src/art`, `src/audio` | Gráficos y sonido generados por código |
 | `tools` | Tipografía, servidor local y servidor de salas de prueba |
+| `tests`, `tests/browser` | Pruebas del código y pruebas del juego en un navegador |
 
 ## Créditos
 

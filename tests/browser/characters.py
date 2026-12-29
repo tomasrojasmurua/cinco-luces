@@ -1,0 +1,35 @@
+"""Vitrina y compra de personajes."""
+from lib import button, saved
+
+
+def run(lab):
+    page = lab.phone()
+    page.on('response', lambda response: lab.errors.append(f'{response.status} {response.url}') if response.status >= 400 else None)
+    page.goto(lab.url)
+    page.evaluate("""() => { localStorage['cinco-luces:profile'] = JSON.stringify({ seenRules: true, name: 'Tomás', coins: 150, avatar: 4 }); }""")
+    page.reload()
+    page.wait_for_timeout(1200)
+    shots = [lab.capture(page, 'inicio')]
+    button(page, 'Personajes').tap()
+    button(page, 'Dragón').tap()
+    page.wait_for_timeout(500)
+    shots.append(lab.capture(page, 'dragon'))
+    lab.check(saved(page, 'profile')['avatar'] == 4, 'mirar un personaje no lo compra ni lo pone')
+    button(page, 'Tucán').tap()
+    button(page, 'Comprar por 120').tap()
+    page.wait_for_timeout(900)
+    shots.append(lab.capture(page, 'tucan'))
+    profile = saved(page, 'profile')
+    lab.check(profile['coins'] == 30 and len(profile['owned']) == 1 and profile['avatar'] != 4, 'comprar descuenta y deja puesto el personaje', profile)
+    button(page, 'Volver').tap()
+    button(page, 'Contra la IA').tap()
+    page.wait_for_timeout(500)
+    shots.append(lab.capture(page, 'solo'))
+    button(page, 'Más personajes').tap()
+    button(page, 'Volver').tap()
+    lab.check(button(page, 'Jugar').count() == 1, 'desde "Contra la IA", la vitrina vuelve ahí')
+    button(page, 'Jugar').tap()
+    page.locator('.game').wait_for()
+    page.wait_for_timeout(2000)
+    shots.append(lab.capture(page, 'partida'))
+    lab.sheet(shots)
