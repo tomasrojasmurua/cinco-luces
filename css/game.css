@@ -13,8 +13,8 @@
 @keyframes breathe { from { opacity: .35; } to { opacity: .9; } }
 .ribbon { position: absolute; left: 0; right: 0; top: calc(50px + var(--safe-top)); z-index: 12; pointer-events: none; display: grid; place-items: center; padding: 5px 0 9px; font-size: 30px; line-height: 32px; color: var(--ink); background: linear-gradient(#ffe89a 4px, #ffc044 4px calc(100% - 6px), #d9782c calc(100% - 6px)); box-shadow: 0 0 0 4px var(--ink); animation: ribbon .95s both; }
 /* Recordatorio discreto: respira la barra de turno, nada tapa la mesa. */
-.nudge .turn { animation: breathe 1.3s ease-in-out 3; }
-@keyframes breathe { 50% { filter: brightness(1.35); transform: scale(1.03); } }
+.nudge .turn { animation: remind 1.3s ease-in-out 3; }
+@keyframes remind { 50% { filter: brightness(1.35); transform: scale(1.03); } }
 .ribbon span { animation: ribbon-text .95s both; }
 @keyframes ribbon { 0% { transform: scaleY(0); } 14%, 78% { transform: none; } 100% { transform: scaleY(0); } }
 @keyframes ribbon-text { 0% { transform: translateX(-70%); } 24% { transform: translateX(-3%); } 74% { transform: translateX(3%); } 100% { transform: translateX(70%); } }
