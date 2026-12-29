@@ -27,15 +27,20 @@ export class Ambient {
   #next = 0;
   #melody = 4;
 
-  /** @param {AudioContext} ctx @param {AudioNode} output @param {Tune} tune */
-  constructor(ctx, output, tune) {
+  /** Prepara los sonidos de base y arranca. @param {AudioContext} ctx @param {AudioNode} output @param {Tune} tune */
+  static async create(ctx, output, tune) {
+    return new Ambient(ctx, output, tune, await noiseBuffer(ctx), await hallImpulse(ctx));
+  }
+
+  /** @param {AudioContext} ctx @param {AudioNode} output @param {Tune} tune @param {AudioBuffer} noise @param {AudioBuffer} hallBuffer */
+  constructor(ctx, output, tune, noise, hallBuffer) {
     this.#ctx = ctx;
     this.#tune = tune;
     this.#dry = new GainNode(ctx, { gain: 0.8 });
     this.#echo = new GainNode(ctx, { gain: 0.75 });
     this.#nature = new GainNode(ctx, { gain: 0 });
-    this.#noise = noiseBuffer(ctx, 4);
-    const hall = new ConvolverNode(ctx, { buffer: hallImpulse(ctx) });
+    this.#noise = noise;
+    const hall = new ConvolverNode(ctx, { buffer: hallBuffer });
     const delay = new DelayNode(ctx, { delayTime: BEAT * 0.75, maxDelayTime: 2 });
     const feedback = new GainNode(ctx, { gain: 0.32 });
     this.#dry.connect(output);
@@ -221,31 +226,38 @@ export class Ambient {
   }
 }
 
-/** @param {AudioContext} ctx @param {number} seconds */
-function noiseBuffer(ctx, seconds) {
-  const buffer = new AudioBuffer({ length: ctx.sampleRate * seconds, sampleRate: ctx.sampleRate });
-  const data = buffer.getChannelData(0);
-  let smooth = 0;
-  for (let i = 0; i < data.length; i++) {
-    smooth = smooth * 0.94 + (Math.random() * 2 - 1) * 0.2;
-    // El final se funde con el comienzo para que el bucle no haga clic.
-    data[i] = smooth * Math.min(1, i / 2000, (data.length - i) / 2000);
+/** Llena un arreglo por tramos cortos, cediendo el paso entre uno y otro: el primer toque no se congela. @param {Float32Array} data @param {(i: number) => number} sample */
+async function fill(data, sample) {
+  for (let i = 0; i < data.length;) {
+    const until = performance.now() + 4;
+    while (i < data.length && performance.now() < until) for (const end = Math.min(data.length, i + 512); i < end; i++) data[i] = sample(i);
+    await new Promise((resume) => { setTimeout(resume, 8); });
   }
+}
+
+/** Ruido suave para agua, viento y lluvia. @param {BaseAudioContext} ctx */
+async function noiseBuffer(ctx) {
+  const buffer = new AudioBuffer({ length: ctx.sampleRate * 3, sampleRate: ctx.sampleRate });
+  const { length } = buffer;
+  let smooth = 0;
+  await fill(buffer.getChannelData(0), (i) => {
+    smooth = smooth * 0.94 + (Math.random() * 2 - 1) * 0.2;
+    return smooth * Math.min(1, i / 2000, (length - i) / 2000); // el final se funde con el comienzo: sin clic
+  });
   return buffer;
 }
 
-/** Eco de un valle: ruido que se apaga en tres segundos. @param {AudioContext} ctx */
-function hallImpulse(ctx) {
-  const length = Math.floor(ctx.sampleRate * 3);
+/** Eco de un valle: ruido que se apaga en dos segundos y medio. @param {BaseAudioContext} ctx */
+async function hallImpulse(ctx) {
+  const length = Math.floor(ctx.sampleRate * 2.5);
   const buffer = new AudioBuffer({ length, numberOfChannels: 2, sampleRate: ctx.sampleRate });
   for (let channel = 0; channel < 2; channel++) {
-    const data = buffer.getChannelData(channel);
     let smooth = 0;
-    for (let i = 0; i < length; i++) {
+    await fill(buffer.getChannelData(channel), (i) => {
       const t = i / length;
       smooth += (Math.random() * 2 - 1 - smooth) * (0.7 - t * 0.55);
-      data[i] = smooth * (1 - t) ** 3;
-    }
+      return smooth * (1 - t) ** 3;
+    });
   }
   return buffer;
 }

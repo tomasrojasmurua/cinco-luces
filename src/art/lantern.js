@@ -116,3 +116,14 @@ export const lanternBack = (color) => cached(`b${color}`, () => back(color));
 /** @param {number} color */
 export const emblem = (color) => cached(`e${color}`, () =>
   new Pixels(11, 11).stamp(EMBLEMS[color], 1, 1, { '#': LANTERNS[color].lit[1] }).outline(LANTERNS[color].back[3]));
+
+/** Dibuja de a poco, en los ratos libres, lo que la partida va a pedir de golpe. */
+export function warmLanterns() {
+  const pending = [...LANTERNS.map((_, color) => () => lanternBack(color)), ...Array.from({ length: 60 }, (_, i) => () => lanternFront(i + 1))];
+  const work = () => {
+    const start = performance.now();
+    while (pending.length && performance.now() - start < 5) pending.shift()?.();
+    if (pending.length) setTimeout(work, 30);
+  };
+  setTimeout(work, 600);
+}

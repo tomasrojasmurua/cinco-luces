@@ -17,13 +17,9 @@ export function galleryScreen(app) {
   const tabs = h('div', { class: 'segments', role: 'group', 'aria-label': 'Colecciones' }, COLLECTIONS.map(([id, label]) =>
     h('button', { type: 'button', class: 'segment', 'data-collection': id, onclick: () => open(LANDSCAPES.findIndex(({ collection }) => collection === id)) }, label)));
 
-  /** @type {ReturnType<typeof setTimeout>|undefined} */
-  let painting;
-
   const leave = () => {
-    clearTimeout(painting);
     const chosen = currentLandscape();
-    app.scene.show(chosen);
+    app.scene.show(chosen).then(() => app.scene.tidy());
     dress(chosen);
     app.goHome();
   };
@@ -62,17 +58,20 @@ export function galleryScreen(app) {
     for (const tab of tabs.children) tab.setAttribute('aria-pressed', String(/** @type {HTMLElement} */ (tab).dataset.collection === collection));
   }
 
+  const neighbor = (/** @type {number} */ step) => LANDSCAPES[(index + step + LANDSCAPES.length) % LANDSCAPES.length];
+  /** Muestra el actual y deja listos los de al lado, para que pasar sea inmediato. */
+  const exhibit = () => {
+    app.scene.show(LANDSCAPES[index]);
+    app.scene.prepare([neighbor(1), neighbor(-1)]);
+    dress(LANDSCAPES[index]);
+  };
+
   const open = (/** @type {number} */ next) => {
     if (next === index) return;
     index = next;
     play('select');
     render();
-    // Pintar toma un momento: primero responde el botón, y si pasas rápido solo se pinta el último.
-    clearTimeout(painting);
-    painting = setTimeout(() => {
-      app.scene.show(LANDSCAPES[index]);
-      dress(LANDSCAPES[index]);
-    }, 60);
+    exhibit();
   };
   const move = (/** @type {number} */ step) => open((index + step + LANDSCAPES.length) % LANDSCAPES.length);
 
@@ -90,5 +89,6 @@ export function galleryScreen(app) {
   h('div', { class: 'gallery-view' }, iconButton('back', 'Anterior', () => move(-1)), h('span', { class: 'mirrored' }, iconButton('back', 'Siguiente', () => move(1)))),
   dots, card);
   render();
+  exhibit();
   return screen;
 }

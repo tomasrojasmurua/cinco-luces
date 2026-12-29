@@ -12,8 +12,9 @@ export function dithered(ramp, t, x, y, amount = 1) {
   return ramp[Math.max(0, Math.min(ramp.length - 1, index))];
 }
 
-/** @param {number} width @param {number} height */
+/** Sirve igual en la página y en un worker, donde no hay documento. @param {number} width @param {number} height @returns {HTMLCanvasElement} */
 export function createCanvas(width, height) {
+  if (typeof document === 'undefined') return /** @type {HTMLCanvasElement} */ (/** @type {unknown} */ (new OffscreenCanvas(width, height)));
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -22,6 +23,20 @@ export function createCanvas(width, height) {
 
 /** @param {HTMLCanvasElement} canvas */
 export const context = (canvas) => /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+
+/** @type {Map<string, number>} */
+const packedColors = new Map();
+
+/** Color hexadecimal como entero de 32 bits, en el orden que usa ImageData. @param {string} hex */
+function packed(hex) {
+  let value = packedColors.get(hex);
+  if (value === undefined) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    value = ((hex.length > 7 ? parseInt(hex.slice(7, 9), 16) : 255) * 2 ** 24 + (b << 16) + (g << 8) + r) >>> 0;
+    packedColors.set(hex, value);
+  }
+  return value;
+}
 
 export class Pixels {
   /** @type {(string|null)[]} */ #cells;
@@ -114,13 +129,20 @@ export class Pixels {
 
   /** @param {number} [scale] */
   toCanvas(scale = 1) {
-    const canvas = createCanvas(this.width * scale, this.height * scale);
+    const { width, height } = this;
+    const small = createCanvas(width, height);
+    const image = new ImageData(width, height);
+    const cells = new Uint32Array(image.data.buffer);
+    for (let i = 0; i < cells.length; i++) {
+      const color = this.#cells[i];
+      if (color) cells[i] = packed(color);
+    }
+    context(small).putImageData(image, 0, 0);
+    if (scale === 1) return small;
+    const canvas = createCanvas(width * scale, height * scale);
     const ctx = context(canvas);
-    this.#cells.forEach((color, i) => {
-      if (!color) return;
-      ctx.fillStyle = color;
-      ctx.fillRect((i % this.width) * scale, Math.floor(i / this.width) * scale, scale, scale);
-    });
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(small, 0, 0, width * scale, height * scale);
     return canvas;
   }
 

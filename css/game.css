@@ -113,12 +113,12 @@
 .pool-button .lantern { transform-origin: 50% 0; animation: sway 2.8s ease-in-out infinite alternate; }
 .pool-button:nth-child(2n) .lantern { animation-duration: 3.4s; animation-delay: -1.3s; }
 .pool-button:nth-child(3n) .lantern { animation-duration: 3.1s; animation-delay: -2.2s; }
-.pool .lantern::before { animation: flicker 1.7s steps(5) infinite alternate; }
-.pool-button:nth-child(2n) .lantern::before { animation-delay: -.8s; animation-duration: 2.3s; }
+/* El recién llegado no se mece: ya lo marcan los rayos y la flecha, y una animación dentro de otra sale cara. */
+.pool-button.newest .lantern { animation: none; }
 @keyframes flicker { 0% { opacity: .42; } 40% { opacity: .7; } 60% { opacity: .5; } 100% { opacity: .8; } }
 /* El último que salió: rayos detrás y una flecha encima. */
 .halo { position: absolute; inset: 50% auto auto 50%; width: 96px; height: 96px; margin: -48px; z-index: -1; background: var(--tex-halo) 0 0 / 100% 100%; image-rendering: pixelated; animation: spin 9s steps(48) infinite; }
-@keyframes spin { to { rotate: 360deg; } }
+@keyframes spin { to { transform: rotate(360deg); } }
 .pool-button.newest .lantern::after { content: ""; position: absolute; left: calc(50% - 7px); top: -8px; width: 14px; height: 8px; background: linear-gradient(var(--gold) 0 0) 0 0 / 14px 3px no-repeat, linear-gradient(var(--gold) 0 0) 3px 3px / 8px 3px no-repeat, linear-gradient(var(--gold) 0 0) 5px 6px / 4px 2px no-repeat; animation: hop .5s steps(3) infinite alternate; }
 .pool-button { position: relative; flex: 0 1 54px; display: grid; place-items: center; height: calc(28 * var(--own) + 4px); transition: translate .12s steps(3); }
 .pool-button.selected, .pool.ready .pool-button.selected { translate: 0 -4px; background: var(--gold); box-shadow: 0 0 0 3px var(--ink); }
@@ -264,7 +264,7 @@
 .review .topbar { justify-content: space-between; }
 .review .notes { pointer-events: none; }
 .review .rival.out { filter: none; }
-.review .pool .lantern, .review .pool .lantern::before { animation: none; }
+.review .pool .lantern { animation: none; }
 .note.truth { z-index: 1; box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--gold); }
 .note.truth.crossed { background: #f7c4a8; color: var(--ink); box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px #e4483f; }
 

@@ -1,216 +1,199 @@
 /**
- * Escenario detrás de todo: muestra el paisaje elegido y le agrega lo que provoca la partida
- * (faroles que suben, fuegos artificiales, destellos y lluvia).
+ * Fondo del juego. Cada paisaje vive en su propia capa y, si el navegador lo permite, en su propio
+ * hilo: pintar uno nuevo nunca congela la pantalla, y el cambio es un fundido que hace la GPU.
  */
-import { LANTERNS } from './palette.js';
-import { createCanvas, context } from './pixels.js';
-import { skyLantern } from './sky-lantern.js';
-
-/** Ritmo del paisaje: pleno en los menús, sereno en la partida y mínimo si el teléfono va justo. */
-const FRAME_MS = { full: 1000 / 20, calm: 1000 / 12, tired: 1000 / 7 };
-/** Por sobre este promedio entre cuadros, el teléfono va justo. */
-const TIRED_MS = 21;
-/** Los movimientos se afinaron a este paso; con otro ritmo se compensan. */
-const STEP_MS = 1000 / 14;
-/** Tamaño aproximado de cada píxel del paisaje, en puntos de pantalla. */
-const FINE_GRAIN = 1.4;
-const FADE_MS = 900;
+import { createCanvas } from './pixels.js';
+import { Stage } from './stage.js';
 
 /** @typedef {import('./landscapes/index.js').LandscapeInfo} LandscapeInfo */
-/** @typedef {import('./landscapes/index.js').Landscape} Landscape */
+/** @typedef {import('./scene-worker.js').Call} Call */
+
+/** Tamaño aproximado de cada píxel del paisaje, en puntos de pantalla. */
+const FINE_GRAIN = 1.4;
+const FADE_MS = 600;
+/** Capas ya pintadas que se conservan: la visible y sus vecinas de la galería. */
+const MAX_LAYERS = 4;
+
+const canUseWorkers = (() => {
+  try {
+    return typeof Worker === 'function' && 'transferControlToOffscreen' in HTMLCanvasElement.prototype && Boolean(new OffscreenCanvas(1, 1).getContext('2d'));
+  } catch {
+    return false;
+  }
+})();
+
+/** Un paisaje en su lienzo, manejado por un worker o, si no hay, por la propia página. */
+class Layer {
+  /** @type {Worker|null} */ #worker = null;
+  /** @type {Stage|null} */ #stage = null;
+  #alive = true;
+
+  /** @param {LandscapeInfo} info @param {{ width: number, height: number, grain: number }} size @param {boolean} still */
+  constructor(info, size, still) {
+    this.info = info;
+    this.size = size;
+    this.still = still;
+    this.canvas = this.#createCanvas();
+    this.ready = (canUseWorkers ? this.#startWorker() : this.#startHere());
+  }
+
+  #createCanvas() {
+    const { width, height, grain } = this.size;
+    const canvas = createCanvas(width, height);
+    canvas.className = 'scene-layer';
+    canvas.style.width = `${width * grain}px`;
+    canvas.style.height = `${height * grain}px`;
+    return canvas;
+  }
+
+  /** @returns {Promise<void>} */
+  #startWorker() {
+    return new Promise((resolve) => {
+      const worker = new Worker(new URL('./scene-worker.js', import.meta.url), { type: 'module' });
+      this.#worker = worker;
+      worker.onmessage = () => resolve();
+      worker.onerror = () => { // sin worker también se juega
+        worker.terminate();
+        this.#worker = null;
+        const spare = this.#createCanvas();
+        this.canvas.replaceWith(spare);
+        this.canvas = spare;
+        resolve(this.#startHere());
+      };
+      const canvas = /** @type {any} */ (this.canvas).transferControlToOffscreen();
+      worker.postMessage({ start: { canvas, id: this.info.id, still: this.still } }, [canvas]);
+    });
+  }
+
+  async #startHere() {
+    const create = await this.info.load();
+    if (this.#alive) this.#stage = new Stage(this.canvas, create, this.still);
+  }
+
+  /** @param {Call['call']} name @param {any} value */
+  call(name, value) {
+    if (this.#worker) this.#worker.postMessage({ call: name, value });
+    else this.ready.then(() => this.#stage?.do(name, value));
+  }
+
+  dispose() {
+    this.#alive = false;
+    this.#worker?.terminate();
+    this.#stage?.run(false);
+    this.canvas.remove();
+  }
+}
 
 export class Scene {
-  /** @type {HTMLCanvasElement} */ #canvas;
-  /** @type {CanvasRenderingContext2D} */ #ctx;
-  /** @type {LandscapeInfo} */ #info;
-  /** @type {Landscape} */ #landscape;
-  /** Último cuadro del paisaje anterior, para fundirlo con el nuevo. @type {{ image: HTMLCanvasElement, from: number }|null} */ #fading = null;
-  /** @type {{ x: number, y: number, vx: number, vy: number, life: number, color: string }[]} */ #sparks = [];
-  /** Faroles que la partida ha soltado al cielo. @type {{ x: number, y: number, vy: number, sway: number, sprite: HTMLCanvasElement }[]} */ #released = [];
-  #flash = { color: '', power: 0 };
-  /** Lluvia de 0 a 1. */ #rain = 0;
+  /** @type {HTMLElement} */ #host;
+  /** Capas pintadas, de la usada hace más tiempo a la más reciente. @type {Map<string, Layer>} */ #layers = new Map();
+  /** @type {LandscapeInfo} */ #wanted;
+  /** @type {Layer|null} */ #visible = null;
+  #calm = false;
   #raining = false;
-  /** Durante la partida el paisaje se mueve con más calma. */ #calm = false;
-  #lastFrame = 0;
-  #lastTick = 0;
-  #step = 1;
-  /** Con el dedo en la pantalla, la fluidez es para lo que se está tocando. */ #touching = false;
-  /** Promedio móvil entre cuadros de la pantalla. */ #pace = 16;
-  #reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  #still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /** @param {HTMLCanvasElement} canvas @param {LandscapeInfo} info */
-  constructor(canvas, info) {
-    this.#canvas = canvas;
-    this.#ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d', { alpha: false }));
-    this.#info = info;
-    this.#landscape = this.#build();
+  /** @param {HTMLElement} host @param {LandscapeInfo} info */
+  constructor(host, info) {
+    this.#host = host;
+    this.#wanted = info;
+    this.show(info);
     addEventListener('resize', () => this.#resize());
-    addEventListener('pointerdown', () => { this.#touching = true; }, { passive: true });
-    for (const name of ['pointerup', 'pointercancel']) addEventListener(name, () => { this.#touching = false; }, { passive: true });
-    requestAnimationFrame((t) => this.#loop(t));
+    document.addEventListener('visibilitychange', () => this.#visible?.call('run', !document.hidden));
   }
 
-  /** Cambia de paisaje con un fundido. @param {LandscapeInfo} info */
-  show(info) {
-    if (info === this.#info) return;
-    const image = createCanvas(this.#canvas.width, this.#canvas.height);
-    context(image).drawImage(this.#canvas, 0, 0);
-    this.#info = info;
-    this.#landscape = this.#build();
-    this.#released = [];
-    this.#fading = this.#reducedMotion ? null : { image, from: performance.now() };
-    this.#draw(performance.now() / 1000);
+  /** Funde hacia otro paisaje apenas esté pintado; mientras, el actual sigue vivo. @param {LandscapeInfo} info */
+  async show(info) {
+    this.#wanted = info;
+    const layer = this.#layer(info);
+    await layer.ready;
+    if (this.#wanted !== info || this.#layers.get(info.id) !== layer || this.#visible === layer) return;
+    const before = this.#visible;
+    this.#visible = layer;
+    layer.call('setCalm', this.#calm);
+    layer.call('setRain', this.#raining);
+    layer.call('run', !document.hidden);
+    this.#host.append(layer.canvas); // la última capa queda encima
+    layer.canvas.getAnimations().forEach((animation) => animation.cancel());
+    layer.canvas.classList.add('shown');
+    if (!before) return;
+    if (!this.#still) await layer.canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: 'ease-in-out' }).finished.catch(() => {});
+    if (this.#visible === before) return;
+    before.canvas.classList.remove('shown');
+    before.call('run', false);
   }
 
-  /** El mundo responde a un farol recién destapado: se tiñe y uno igual sube al cielo. @param {number} color */
-  release(color) {
-    if (this.#reducedMotion) return;
-    this.#flash = { color: LANTERNS[color].glow, power: 0.2 };
-    this.#released = [...this.#released, {
-      x: this.#canvas.width * (0.12 + Math.random() * 0.72), y: this.#landscape.shore - 6, vy: 0.2 + Math.random() * 0.2, sway: Math.random() * 6, sprite: skyLantern(color),
-    }].slice(-40);
+  /** Pinta de antemano, de a uno, los paisajes que probablemente se pidan. @param {LandscapeInfo[]} infos */
+  async prepare(infos) {
+    const wanted = this.#wanted;
+    for (const info of infos) {
+      await this.#layers.get(this.#wanted.id)?.ready;
+      if (this.#wanted !== wanted) return;
+      await this.#layer(info).ready;
+    }
   }
 
-  /** Suelta un enjambre de faroles. @param {number} [count] */
-  releaseMany(count = 24) {
-    for (let i = 0; i < count; i++) setTimeout(() => this.release(i % LANTERNS.length), i * 130);
+  /** @param {LandscapeInfo} info */
+  #layer(info) {
+    const layer = this.#layers.get(info.id) ?? new Layer(info, this.#sizeFor(info), this.#still);
+    if (!layer.canvas.isConnected) this.#host.prepend(layer.canvas);
+    this.#layers.delete(info.id);
+    this.#layers.set(info.id, layer);
+    for (const [id, old] of this.#layers) {
+      if (this.#layers.size <= MAX_LAYERS) break;
+      if (old === this.#visible || old === layer || id === this.#wanted.id) continue;
+      old.dispose();
+      this.#layers.delete(id);
+    }
+    return layer;
+  }
+
+  /** Suelta lo que no se ve. */
+  tidy() {
+    for (const [id, layer] of this.#layers) {
+      if (layer === this.#visible || id === this.#wanted.id) continue;
+      layer.dispose();
+      this.#layers.delete(id);
+    }
+  }
+
+  /** Puntos de pantalla por píxel, ajustados a la densidad real para que todos midan lo mismo. @param {LandscapeInfo} info */
+  #sizeFor(info) {
+    const wanted = (info.grain ?? FINE_GRAIN) * (innerWidth > 900 ? 1.5 : 1);
+    const grain = Math.max(1, Math.round(wanted * devicePixelRatio)) / devicePixelRatio;
+    return { width: Math.ceil(innerWidth / grain), height: Math.ceil(innerHeight / grain), grain };
+  }
+
+  #resize() {
+    const current = this.#layers.get(this.#wanted.id);
+    if (!current) return;
+    const { width, height } = this.#sizeFor(this.#wanted);
+    // La barra del navegador móvil aparece y desaparece: no vale la pena repintar por eso.
+    if (width === current.size.width && height <= current.size.height) return;
+    for (const layer of this.#layers.values()) if (layer !== this.#visible) layer.dispose();
+    const before = this.#visible;
+    this.#layers.clear();
+    this.show(this.#wanted).then(() => { if (this.#visible !== before) before?.dispose(); });
   }
 
   /** @param {boolean} calm */
   setCalm(calm) {
     this.#calm = calm;
+    this.#visible?.call('setCalm', calm);
   }
 
   /** @param {'calm'|'rain'} weather */
   setWeather(weather) {
     this.#raining = weather === 'rain';
+    this.#visible?.call('setRain', this.#raining);
   }
 
-  /** Fuegos artificiales de celebración. @param {number} [bursts] */
-  celebrate(bursts = 7) {
-    for (let i = 0; i < bursts; i++) setTimeout(() => this.#burst(), i * 420);
-  }
+  /** @param {number} color */
+  release(color) { this.#visible?.call('release', color); }
 
-  #burst() {
-    const { width } = this.#canvas;
-    const cx = width * (0.15 + Math.random() * 0.7);
-    const cy = this.#landscape.shore * (0.12 + Math.random() * 0.4);
-    const { lit } = LANTERNS[Math.floor(Math.random() * LANTERNS.length)];
-    for (let i = 0; i < 60; i++) {
-      const angle = (i / 60) * Math.PI * 2;
-      const speed = 1.2 + (i % 3) * 0.6 + Math.random() * 0.3;
-      this.#sparks.push({ x: cx, y: cy, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 1, color: lit[i % 3] });
-    }
-  }
+  /** @param {number} [count] */
+  releaseMany(count = 24) { this.#visible?.call('releaseMany', count); }
 
-  /** Puntos de pantalla por píxel, ajustados a la densidad real para que todos midan lo mismo. */
-  get #grain() {
-    const wanted = (this.#info.grain ?? FINE_GRAIN) * (innerWidth > 900 ? 1.5 : 1);
-    return Math.max(1, Math.round(wanted * devicePixelRatio)) / devicePixelRatio;
-  }
-
-  #build() {
-    const grain = this.#grain;
-    const width = Math.ceil(innerWidth / grain);
-    const height = Math.ceil(innerHeight / grain);
-    this.#canvas.width = width;
-    this.#canvas.height = height;
-    this.#canvas.style.width = `${width * grain}px`;
-    this.#canvas.style.height = `${height * grain}px`;
-    return this.#info.create(width, height);
-  }
-
-  #resize() {
-    const width = Math.ceil(innerWidth / this.#grain);
-    const height = Math.ceil(innerHeight / this.#grain);
-    // La barra del navegador móvil aparece y desaparece: no vale la pena repintar por eso.
-    if (width === this.#canvas.width && height <= this.#canvas.height) return;
-    this.#landscape = this.#build();
-    this.#draw(performance.now() / 1000);
-  }
-
-  /** @param {number} time */
-  #loop(time) {
-    requestAnimationFrame((t) => this.#loop(t));
-    this.#pace += (Math.min(100, time - this.#lastTick) - this.#pace) * 0.05;
-    this.#lastTick = time;
-    const rhythm = this.#pace > TIRED_MS || this.#touching ? FRAME_MS.tired : this.#calm && !this.#sparks.length ? FRAME_MS.calm : FRAME_MS.full;
-    if (document.hidden || time - this.#lastFrame < rhythm - 4) return;
-    if (this.#reducedMotion && this.#lastFrame && !this.#sparks.length) return;
-    this.#step = Math.min(3, (time - this.#lastFrame) / STEP_MS);
-    this.#lastFrame = time;
-    this.#draw(time / 1000);
-  }
-
-  /** @param {number} t segundos */
-  #draw(t) {
-    const ctx = this.#ctx;
-    const { width, height } = this.#canvas;
-    ctx.imageSmoothingEnabled = false;
-    this.#landscape.draw(ctx, t);
-    this.#drawReleased(t);
-    this.#drawSparks();
-    this.#drawFlash(width, height);
-    this.#drawRain(t, width, height);
-    if (!this.#fading) return;
-    const progress = (performance.now() - this.#fading.from) / FADE_MS;
-    if (progress >= 1) this.#fading = null;
-    else {
-      ctx.globalAlpha = 1 - progress;
-      ctx.drawImage(this.#fading.image, 0, 0, width, height);
-      ctx.globalAlpha = 1;
-    }
-  }
-
-  /** @param {number} t */
-  #drawReleased(t) {
-    for (const lantern of this.#released) {
-      lantern.y -= lantern.vy * this.#step;
-      this.#ctx.drawImage(lantern.sprite, Math.round(lantern.x + Math.sin(t * 0.7 + lantern.sway) * 5), Math.round(lantern.y));
-    }
-    this.#released = this.#released.filter(({ y }) => y > -16);
-  }
-
-  #drawSparks() {
-    const step = this.#step;
-    for (const spark of this.#sparks) {
-      spark.x += spark.vx * step;
-      spark.y += spark.vy * step;
-      spark.vy += 0.03 * step;
-      spark.vx *= 0.96 ** step;
-      spark.life -= 0.022 * step;
-      if (spark.life < 0.35 && Math.random() < 0.5) continue;
-      this.#ctx.fillStyle = spark.color;
-      const size = spark.life > 0.6 ? 2 : 1;
-      this.#ctx.fillRect(Math.round(spark.x), Math.round(spark.y), size, size);
-    }
-    this.#sparks = this.#sparks.filter(({ life }) => life > 0);
-  }
-
-  /** @param {number} width @param {number} height */
-  #drawFlash(width, height) {
-    if (this.#flash.power < 0.01) return;
-    this.#ctx.globalAlpha = this.#flash.power;
-    this.#ctx.fillStyle = this.#flash.color;
-    this.#ctx.fillRect(0, 0, width, height);
-    this.#ctx.globalAlpha = 1;
-    this.#flash.power *= 0.9 ** this.#step;
-  }
-
-  /** @param {number} t @param {number} width @param {number} height */
-  #drawRain(t, width, height) {
-    this.#rain += ((this.#raining ? 1 : 0) - this.#rain) * 0.03;
-    if (this.#rain < 0.02) return;
-    const ctx = this.#ctx;
-    ctx.fillStyle = `rgba(9, 20, 38, ${0.4 * this.#rain})`;
-    ctx.fillRect(0, 0, width, height);
-    ctx.fillStyle = '#a9c4d4';
-    ctx.globalAlpha = 0.45;
-    for (let i = 0; i < width * 0.6 * this.#rain; i++) {
-      const y = (i * 53 + t * (240 + (i % 5) * 26)) % height;
-      const x = (i * 37 - y * 0.18 + width * 2) % width;
-      ctx.fillRect(Math.round(x), Math.round(y), 1, 5 + (i % 4));
-    }
-    ctx.globalAlpha = 1;
-  }
+  /** @param {number} [bursts] */
+  celebrate(bursts = 7) { this.#visible?.call('celebrate', bursts); }
 }

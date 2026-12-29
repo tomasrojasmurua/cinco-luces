@@ -33,7 +33,10 @@ export function unlockAudio() {
   music = new GainNode(ctx, { gain: 0 });
   effects.connect(ctx.destination);
   music.connect(ctx.destination);
-  ambient = new Ambient(ctx, music, tune);
+  Ambient.create(ctx, music, tune).then((created) => {
+    ambient = created;
+    ambient.change(tune); // por si el paisaje cambió mientras se preparaba
+  });
   applyVolume();
   setInterval(() => { if (profile.music && ctx?.state === 'running') ambient?.tick(); }, 400);
   document.addEventListener('visibilitychange', () => (document.hidden ? ctx?.suspend() : ctx?.resume())?.catch(() => {}));

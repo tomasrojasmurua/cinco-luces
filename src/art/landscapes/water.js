@@ -1,8 +1,12 @@
 /** Agua viva: refleja lo que tiene encima, ondula y brilla. */
 import { context, createCanvas } from '../pixels.js';
 
+/** Niveles de transparencia del reflejo: con pocos, muchas filas vecinas se dibujan juntas. */
+const FADE_LEVELS = 12;
+
 export class Water {
-  #mirror = createCanvas(1, 1);
+  /** Reflejo ya volteado y aplastado, listo para copiarse por franjas. */ #mirror;
+  #mirrorCtx;
   /** @type {CanvasGradient|null} */ #tint = null;
 
   /**
@@ -10,29 +14,39 @@ export class Water {
    * @param {{ near: string, far: string, glint: string, calm?: number, clarity?: number, stretch?: number }} look colores rgba del agua cerca y lejos
    */
   constructor(width, height, shore, look) {
-    Object.assign(this.#mirror, { width, height: shore });
     this.width = width;
-    this.height = height;
+    this.depth = height - shore;
     this.shore = shore;
     this.look = { calm: 1, clarity: 0.8, stretch: 1.25, ...look };
+    this.#mirror = createCanvas(width, this.depth);
+    this.#mirrorCtx = context(this.#mirror);
+    this.#mirrorCtx.imageSmoothingEnabled = false;
+    this.#mirrorCtx.setTransform(1, 0, 0, -1 / this.look.stretch, 0, shore / this.look.stretch);
   }
 
   /** @param {CanvasRenderingContext2D} ctx @param {number} t */
   draw(ctx, t) {
-    const { width, height, shore, look } = this;
-    const depth = height - shore;
-    context(this.#mirror).drawImage(ctx.canvas, 0, 0);
-    for (let row = 0; row < depth; row++) {
-      const source = shore - 1 - Math.floor(row * look.stretch);
-      if (source < 0) break;
+    const { width, depth, shore, look } = this;
+    const rows = Math.min(depth, Math.floor(shore / look.stretch));
+    this.#mirrorCtx.drawImage(ctx.canvas, 0, 0, width, shore, 0, 0, width, shore);
+    let from = 0;
+    let shift = 0;
+    let fade = 0;
+    for (let row = 0; row <= rows; row++) { // junta las filas vecinas que se mueven igual
       const near = row / depth;
       const wobble = (Math.sin(row * 0.55 + t * 1.5) + Math.sin(row * 0.21 - t * 0.9)) * (0.4 + near * 3.2) * look.calm;
-      ctx.globalAlpha = look.clarity * (1 - near * 0.55);
-      ctx.drawImage(this.#mirror, 0, source, width, 1, Math.round(wobble) - 6, shore + row, width + 12, 1);
+      const nextShift = Math.round(wobble);
+      const nextFade = Math.round(near * FADE_LEVELS);
+      if (row && row < rows && nextShift === shift && nextFade === fade) continue;
+      if (row) {
+        ctx.globalAlpha = look.clarity * (1 - (fade / FADE_LEVELS) * 0.55);
+        ctx.drawImage(this.#mirror, 0, from, width, row - from, shift - 6, shore + from, width + 12, row - from);
+      }
+      [from, shift, fade] = [row, nextShift, nextFade];
     }
     ctx.globalAlpha = 1;
     if (!this.#tint) {
-      this.#tint = ctx.createLinearGradient(0, shore, 0, height);
+      this.#tint = ctx.createLinearGradient(0, shore, 0, shore + depth);
       this.#tint.addColorStop(0, look.far);
       this.#tint.addColorStop(1, look.near);
     }

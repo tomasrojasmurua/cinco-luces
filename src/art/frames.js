@@ -40,18 +40,23 @@ function drawFrame({ edge, light, fill, shade, rivet, lift = 1 }) {
   return art;
 }
 
-/** @param {import('./landscapes/index.js').Theme} theme */
-export function installFrames({ panel, button }) {
+/** @param {string} name @param {FrameStyle} style */
+const publish = (name, style) => document.documentElement.style.setProperty(`--frame-${name}`, `url(${drawFrame(style).toURL(SCALE)})`);
+
+/** Marcos comunes: se publican una sola vez. */
+export function installFrames() {
+  document.documentElement.style.setProperty('--frame-slice', String(FRAME_SLICE * SCALE));
+  for (const [name, style] of Object.entries(STYLES)) publish(name, style);
+}
+
+/** Marcos y colores que cambian con el paisaje. @param {import('./landscapes/index.js').Theme} theme */
+export function installTheme({ panel, button }) {
   const root = document.documentElement.style;
-  const themed = {
-    panel: { ...panel, rivet: '#ffe28a' },
-    teal: { edge: INK, ...button, lift: 3 },
-    'teal-down': { edge: INK, light: button.fill, fill: mix(button.fill, button.shade, 0.35), shade: button.shade },
-  };
   root.setProperty('--panel', panel.fill);
   root.setProperty('--panel-dark', panel.shade);
   root.setProperty('--panel-light', panel.light);
   root.setProperty('--glass', `${panel.shade}6b`);
-  for (const [name, style] of Object.entries({ ...STYLES, ...themed })) root.setProperty(`--frame-${name}`, `url(${drawFrame(style).toURL(SCALE)})`);
-  root.setProperty('--frame-slice', String(FRAME_SLICE * SCALE));
+  publish('panel', { ...panel, rivet: '#ffe28a' });
+  publish('teal', { edge: INK, ...button, lift: 3 });
+  publish('teal-down', { edge: INK, light: button.fill, fill: mix(button.fill, button.shade, 0.35), shade: button.shade });
 }

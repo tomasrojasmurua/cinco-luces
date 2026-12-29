@@ -45,7 +45,9 @@ body {
   overflow-x: hidden;
 }
 
-#scene { position: fixed; inset: 0 auto auto 0; z-index: -1; image-rendering: pixelated; }
+#scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; contain: strict; background: #07121d; }
+.scene-layer { position: absolute; left: 0; top: 0; image-rendering: pixelated; opacity: 0; }
+.scene-layer.shown { opacity: 1; }
 #app { position: relative; max-width: 460px; margin: 0 auto; }
 
 img { image-rendering: pixelated; -webkit-user-drag: none; -webkit-touch-callout: none; display: block; }

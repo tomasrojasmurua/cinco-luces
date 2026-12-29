@@ -13,7 +13,7 @@
 .logo-lights span { position: relative; width: min(16.4vw, 64px); transform-origin: 50% 0; animation: sway 3.6s ease-in-out calc(var(--i) * -.7s) infinite alternate; }
 .logo-lights img { width: 100%; }
 .logo-lights .lit { position: absolute; inset: 0; animation: ignite .5s steps(4) calc(.35s + var(--i) * .24s) backwards; }
-@keyframes sway { from { rotate: -2.5deg; } to { rotate: 2.5deg; } }
+@keyframes sway { from { transform: rotate(-2.5deg); } to { transform: rotate(2.5deg); } }
 @keyframes ignite { from { opacity: 0; filter: brightness(2.4); } }
 .menu { display: grid; gap: 10px; width: 100%; max-width: 340px; margin: 0 auto; }
 
@@ -59,7 +59,7 @@
 .card-art { display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--panel-dark); isolation: isolate; }
 .card-art b { font-weight: 400; font-size: 30px; color: var(--gold); }
 .card-art .drop { translate: 0 22px; animation: drop 1.6s steps(6) infinite alternate; }
-@keyframes drop { from { translate: 0 -4px; } }
+@keyframes drop { from { transform: translateY(-4px); } }
 .dots { display: flex; justify-content: center; gap: 8px; }
 .dots i { width: 8px; height: 8px; background: var(--panel-light); }
 .dots .on { background: var(--gold); }

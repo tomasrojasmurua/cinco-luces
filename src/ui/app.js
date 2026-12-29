@@ -16,6 +16,7 @@ import { soloScreen } from './screens/solo.js';
 import { askIdentity } from './settings.js';
 import { keepAwake } from './wakelock.js';
 import { ENDINGS } from './strings.js';
+import { setAtHome } from '../update.js';
 
 export class App {
   /** @type {import('../session/session.js').Session|null} */ #session = null;
@@ -191,6 +192,7 @@ export class App {
   #show(screen) {
     this.root.replaceChildren(screen);
     this.root.dataset.screen = screen.classList.contains('game') ? 'game' : 'menu';
+    setAtHome(screen.classList.contains('home'));
     scrollTo(0, 0);
   }
 
